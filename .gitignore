@@ -1,0 +1,32 @@
+# Python virtual environment (like node_modules)
+.venv/
+
+# NavDeck's own data while running from source
+dev-data/
+
+# Build output (PyInstaller / Inno Setup)
+build/
+dist/
+*.exe
+
+# Python caches and tool caches
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Logs
+*.log
+*.log.*
+
+# Secrets and local settings (NavDeck has none today; this is a safety net)
+.env
+.env.*
+*.local
+.claude/settings.local.json
+
+# Editor / OS clutter
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

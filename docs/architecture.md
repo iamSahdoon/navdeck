@@ -1,0 +1,152 @@
+# NavDeck — Architecture
+
+**Purpose:** Explains how NavDeck is put together: the modules, what each one is responsible for, how they talk to each other, the platform layer contract, threading, error handling and the start-up sequence.
+**Owns:** Module list and responsibilities, dependencies between modules, the platform layer contract, the hotkey and background-work patterns, error handling and logging rules, start-up and key flows.
+**Depends on:** `requirements.md`, `product_design_system.md`, `tech_stack.md`, `data_model.md`. Used by: `project_structure.md`, `MASTER_PROMPT.md`, `CLAUDE.md`.
+**Authority:** For "which module does what" and "how parts communicate", this document wins.
+
+---
+
+## 1. Shape of the app (simplest design that works)
+
+- **One process, one UI thread, one window (the panel) + one tray icon.**
+- **Plain-Python logic, thin Qt UI.** Data rules (store, sorting, search, choosing an IDE, parsing hotkeys, version compare, theme maths) live in modules that **don't import Qt**, so they are easy to test and to understand. UI modules only display things and forward user actions.
+- **One thin platform layer** for everything Windows-specific.
+- No frameworks, no dependency-injection containers, no event buses, no base classes "for later".
+
+## 2. Modules (one job each)
+
+All in `src/navdeck/`.
+
+| Module | Qt? | Responsibility (single job) |
+|---|---|---|
+| `__init__.py` | no | Holds `__version__ = "0.1.0"`. |
+| `__main__.py` | no | Lets `python -m navdeck` start the app: calls `app.main()`. |
+| `app.py` | yes | **Start-up and wiring.** Creates the QApplication, enforces a single copy, finds the data folder, sets up logging, creates the store, tray, panel, hotkey, theme updates and update check, and connects their signals. Contains no business rules. |
+| `models.py` | no | **Data shapes.** Dataclasses `Project`, `Settings`, `CustomIde`, `IdeInfo`, `Appearance`, and label constants. |
+| `project_store.py` | no | **The data and its rules.** Load/save `navdeck.json` (safe save, tolerant read, broken-file handling); add, remove, undo, pin, label, locate, saved IDE, settings changes, reset; duplicate check; `sorted_projects()` and `search()`. |
+| `folder_check.py` | partly | **Folder-exists checks.** A plain function that checks paths with a 2 s limit each, plus a small Qt helper that runs it in the background and emits the result. |
+| `ide_launcher.py` | no | **IDEs.** Merge detected + custom IDEs into one ordered list; choose the IDE for a project with all fallbacks (R10); build the exact command; start it with `subprocess.Popen`. |
+| `hotkey.py` | no | **Hotkey text.** Parse, validate and format hotkey strings like `"Ctrl+Alt+P"` (R18). |
+| `theme.py` | no | **Colours.** Turn an `Appearance` into the design tokens (accent darkening, contrast ≥ 4.5:1) and produce the Qt style sheet text. |
+| `update_check.py` | partly | **Update check.** Compare versions; fetch the latest GitHub release tag (`urllib`); a small Qt helper with a daily timer that runs the fetch in the background. |
+| `tray.py` | yes | **Tray icon.** Icon, tooltip, tray menu, left-click toggle, notifications. |
+| `panel.py` | yes | **The panel window.** Frameless, always-on-top window; header; search box; screen switching (Project / Settings / IDE picker); empty and no-results states; Undo bar; message pop-up (small strip above the panel); positioning near the tray; show/hide animation; Esc order; acrylic via the platform layer. |
+| `tile_grid.py` | yes | **Tiles and the grid.** The tile widget (states, pin on hover, label pill, IDE icon, missing look, flip), the seamless 3-column grid, 2-D keyboard navigation, and building the right-click menu. |
+| `ide_picker_view.py` | yes | **First-launch IDE picker screen.** |
+| `settings_view.py` | yes | **Settings screen.** Toggle, default IDE dropdown (with custom-IDE ×), hotkey recorder, reset, version/update footer. |
+| `platform_support/` | — | **All OS-specific code** (see §5). |
+
+13 small modules + the platform folder. *Why not fewer:* each file stays short enough for a beginner to read in one sitting. *Why not more:* every module above has a real, separate job.
+
+## 3. How the modules depend on each other
+
+```
+                    __main__.py
+                         │
+                      app.py  ── creates & wires everything ─────────────┐
+       ┌──────────┬──────┼──────────────┬───────────────┬───────────────┐ │
+       ▼          ▼      ▼              ▼               ▼               ▼ │
+   tray.py    panel.py  project_store  ide_launcher   update_check   platform_support
+                 │          │    ▲          ▲              │          (hotkey, appearance,
+       ┌─────────┼──────────┐    │          │              │           startup, IDE detection,
+       ▼         ▼          ▼    │          │              │           material, explorer)
+ tile_grid  settings_view  ide_picker_view  │              │
+       │         │                          │              │
+       └────► theme.py ◄── panel.py         │              │
+                                            │              │
+ (pure, no Qt:) models.py ◄── project_store, ide_launcher, folder_check, theme, hotkey
+```
+
+Rules:
+- **Pure modules** (`models`, `project_store`, `ide_launcher`, `hotkey`, `theme`, plain parts of `folder_check`/`update_check`) never import Qt or UI modules.
+- **UI modules** never touch the data file or `subprocess` directly; they call `project_store` / `ide_launcher` (through signals wired in `app.py` or direct calls on objects passed in).
+- **Only `platform_support/windows.py`** imports `winreg` or `ctypes`.
+- Nothing imports `app.py` except `__main__.py`.
+
+## 4. Qt basics used here (beginner explanation)
+
+- **Event loop:** `app.exec()` starts Qt's main loop. It waits for events — clicks, keys, timers, Windows messages — and calls our code for each one, then goes back to waiting. Like the browser's event loop: our code must return quickly, never block it.
+- **Signals and slots:** a *signal* is an event a widget announces (e.g. `clicked`); a *slot* is any function connected to it. `button.clicked.connect(self.on_add)` ≈ `button.addEventListener("click", onAdd)`. Our own classes declare custom signals, e.g. `TileGrid.open_requested = Signal(str)` (project id).
+- **Widgets and layouts:** widgets are the building blocks (labels, buttons, text boxes); layouts arrange them (grids, rows, columns) — like JSX components inside flexbox/grid containers.
+- **Style sheets:** Qt understands a CSS-like syntax; `theme.py` produces it from the tokens.
+
+## 5. Platform layer contract
+
+Folder: `src/navdeck/platform_support/`
+
+| File | Role |
+|---|---|
+| `base.py` | Documents the contract: one stub per function with its docstring (inputs, outputs, behaviour) and `CONTRACT_FUNCTIONS`, the list of names every platform module must provide. |
+| `windows.py` | The Windows implementation (`winreg`, `ctypes`, `os.startfile`). |
+| `unsupported.py` | Safe fallback for any other OS: returns "nothing found"/defaults and never crashes, so the app still runs (and tests can use it on any machine). |
+| `__init__.py` | Picks the module: `windows` when `sys.platform == "win32"`, otherwise `unsupported`, and re-exports its functions. The rest of the app writes `from navdeck import platform_support as platform` and calls `platform.detect_ides()`. |
+
+A test (`tests/test_platform_contract.py`) checks that both `windows.py` and `unsupported.py` define every name in `CONTRACT_FUNCTIONS`.
+
+### Contract functions
+
+| Function | Input | Output | Windows behaviour | Unsupported behaviour |
+|---|---|---|---|---|
+| `detect_ides()` | — | `list[IdeInfo]` (VS Code, Cursor, IntelliJ IDEA, PyCharm, Android Studio; every version/edition; `.exe` must exist) | Reads `Uninstall` registry keys (HKCU + HKLM, 64- and 32-bit views) and checks known folders: `%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe`, `%LOCALAPPDATA%\Programs\cursor\Cursor.exe`, `%PROGRAMFILES%\JetBrains\*\bin\{idea64,pycharm64}.exe`, `%PROGRAMFILES%\Android\Android Studio\bin\studio64.exe`, JetBrains Toolbox `%LOCALAPPDATA%\Programs\*\bin\*.exe`. | `[]` |
+| `get_appearance()` | — | `Appearance(accent: str \| None, accent_on_taskbar: bool, dark_mode: bool, transparency: bool, high_contrast: bool, animations: bool)` | Registry `Personalize` values + `SystemParametersInfoW(SPI_GETHIGHCONTRAST)` + `SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION)` (Show animations). The accent colour itself is read by `app.py` from Qt's palette and filled in. | `Appearance(None, False, False, False, False, True)` |
+| `apply_window_material(hwnd: int, translucent: bool)` | native window id, whether to enable acrylic | `bool` (True if acrylic is on) | Square corners on Windows 11 (`DWMWA_WINDOW_CORNER_PREFERENCE`); acrylic via `DwmSetWindowAttribute` (Windows 11 22H2+) or `SetWindowCompositionAttribute` (Windows 10). Any failure → returns False (panel draws solid). | `False` |
+| `start_hotkey(hotkey: str, on_pressed: Callable[[], None])` | `"Ctrl+Alt+P"`, callback | `bool` (False = taken/failed) | `RegisterHotKey(NULL, id, mods, vk)` + installs a `QAbstractNativeEventFilter` that calls `on_pressed` when `WM_HOTKEY` with that id arrives. | `False` |
+| `stop_hotkey()` | — | `None` | `UnregisterHotKey`, remove the filter. | no-op |
+| `set_start_with_windows(enabled: bool, exe_path: Path \| None)` | on/off, path of NavDeck.exe (None when running from source) | `None` | Writes/deletes `HKCU\...\Run\NavDeck = "<exe_path>"`. If `exe_path` is None: logs "not installed; skipped". | logs and does nothing |
+| `open_in_file_manager(folder: Path)` | folder | `None` | `os.startfile(folder)` | `QDesktopServices.openUrl` on the folder |
+
+`IdeInfo` (in `models.py`): `id` (normalised exe path), `name` (e.g. "IntelliJ IDEA Ultimate 2026.2"), `kind` (`"vscode" | "cursor" | "intellij" | "pycharm" | "android_studio" | "custom"`), `version` (string, may be empty), `exe_path`.
+
+## 6. Background work and the hotkey (thread-safety)
+
+- **Hotkey:** no thread. Windows posts `WM_HOTKEY` to our thread; Qt's event loop receives it; the native event filter calls `on_pressed` → `panel.toggle()` on the UI thread.
+- **Folder checks:** `folder_check.FolderChecker.check(projects)` submits one job to `QThreadPool`. Inside the job, a `ThreadPoolExecutor` checks each path with `Path.is_dir()`, waiting at most 2 s per path; a timeout or error counts as missing. The job emits `finished(set_of_missing_ids)`; Qt delivers it on the UI thread, where the panel updates tiles. A check started while another runs replaces its result (latest wins).
+- **Update check:** a `QTimer` (first run after ~60 s, then every 24 h) starts one background job that calls `fetch_latest_version()`; the result comes back via a signal; the UI thread compares versions, updates Settings and shows the notification if `settings.notified_update` differs.
+- **Rule:** background code never touches widgets or `project_store`; it only emits a signal with plain data.
+
+## 7. Error handling and logging
+
+- **Expected problems** (missing folder, missing IDE, hotkey taken, broken data file, no internet, save failure) are handled where they happen, with the notification/copy from the design system, and logged (WARNING or INFO).
+- **Unexpected errors:** `app.py` installs `sys.excepthook` that logs the full traceback at ERROR. NavDeck keeps running when possible. No crash dialogs.
+- **Never** show raw exception text to the user.
+- Log lines include the module name, e.g. `2026-12-05 10:15:02 INFO ide_launcher: opening pearl-pdf with Code.exe`.
+
+## 8. Start-up sequence
+
+1. `__main__.py` → `app.main()`.
+2. Create `QApplication`; set application name "NavDeck", empty organisation name; `setQuitOnLastWindowClosed(False)` (closing the panel never quits).
+3. **Single copy:** try to connect to `QLocalServer` named `NavDeck-<windows username>`. If it answers → send `"show"` and exit. Otherwise start the server; on `"show"` → `panel.show_panel()`.
+4. Find the data folder (frozen → `%LOCALAPPDATA%\NavDeck`, source → `dev-data/`); create it.
+5. Set up logging (`navdeck.log` + terminal when running from source).
+6. Create `ProjectStore(data_folder)` and `load()` → returns whether this is a first launch and whether the file was broken.
+7. `platform.detect_ides()` → `ide_launcher.build_ide_list(detected, store.custom_ides)`.
+8. Read appearance (`platform.get_appearance()` + Qt accent) → `theme.build_theme()`; connect Qt's palette/colour-scheme change signals to rebuild the theme.
+9. Create `Panel` (with `TileGrid`, `SettingsView`, `IdePickerView`) and `Tray`; connect signals (§9).
+10. Start the hotkey: `platform.start_hotkey(settings.hotkey, panel.toggle)`; if False → `tray.notify(n_hotkey_taken)`.
+11. If the data file was broken → `tray.notify(n_data_broken)`.
+12. If first launch → `panel.show_ide_picker()`. After *Continue*/*Skip*: save, `set_start_with_windows(True, exe)` (frozen only), show empty state, `tray.notify(n_first_launch)`.
+13. Otherwise apply `set_start_with_windows(settings.start_with_windows, exe)` so the registry matches the setting.
+14. Start the update-check timer.
+15. `app.exec()` — the event loop runs until *Quit NavDeck*.
+
+## 9. Key flows
+
+**Open a project (click or Enter)**
+`TileGrid.open_requested(id)` → `app` handler → re-check that one folder (fast path, 2 s limit) → missing? → `tile_grid.mark_missing(id)` and flip → else `ide_launcher.choose_ide(project, settings, ides)` returns `(ide, notice_key)` → `ide_launcher.launch(ide, project.path)` → `tray.notify(...)` with the opening/fallback/failure text → panel stays open.
+
+**Add a project**
+`Panel.add_requested` (+ button / tray item / drop) → `QFileDialog` (or dropped paths) → `store.add_project(path)` returns the new project or a "duplicate" result → panel refreshes the grid / highlights the existing tile / shows the message → store has already saved.
+
+**Remove + Undo**
+Menu → `store.remove_project(id)` (returns the removed project) → panel shows the Undo bar with a 5 s `QTimer` → *Undo* → `store.restore_project(project)`.
+
+**Windows accent changes**
+Qt palette/colour-scheme signal → `app` re-reads `get_appearance()` → `theme.build_theme()` → `panel.apply_theme(theme)` (style sheet + material).
+
+**Panel show**
+`panel.show_panel()` → compute position from `QScreen` under the cursor (`geometry` vs `availableGeometry` tells where the taskbar is) → apply material → start show animation → focus search → `FolderChecker.check(all projects)`.
+
+## 10. What is deliberately not in the architecture
+
+No database, no plugin system, no MVC framework, no global event bus, no abstract base classes, no async/await, no separate hotkey thread, no auto-updater, no macOS/Linux modules (only the `unsupported.py` fallback).
