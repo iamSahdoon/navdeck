@@ -1,0 +1,43 @@
+# NavDeck's project file: what the project is, what it needs, and tool settings.
+# Like package.json in a Node project.
+
+# How pip turns src/navdeck/ into an installable package (setuptools = Python's standard builder).
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "navdeck"
+version = "0.1.0"
+description = "A Windows tray app for opening development projects quickly."
+requires-python = ">=3.14"
+# Versions are pinned with ~= ("compatible release", like ^ in npm) so every install is the same.
+# ~=6.12.1 means 6.12.1 or a newer 6.12.x bug fix; ~=9.2 means 9.2 or newer, but below 10.
+
+# The only library NavDeck ships with (like "dependencies" in package.json).
+dependencies = [
+    "PySide6~=6.12.1",  # must stay on 6.12 (long-term-support release)
+]
+
+# Tools only developers need (like "devDependencies"); installed with: pip install -e ".[dev]"
+[project.optional-dependencies]
+dev = [
+    "pytest~=9.2",
+    "pytest-qt~=4.5",
+    "ruff~=0.17.6",  # 0.x: new minor versions can change rules, so stay on 0.17.x
+    "pyinstaller~=6.22",  # stays below 7
+]
+
+# Our code lives in src/ (src layout), so tell setuptools to look there for packages.
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# Ruff's default rules, plus "I" = keep imports sorted.
+extend-select = ["I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

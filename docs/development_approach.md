@@ -54,6 +54,7 @@ Rules:
   - Tests for add, duplicate, remove/undo, broken file
   ```
 - **PR title** = commit title. **PR body** sections: **What changed** · **Why** · **How to test it on my PC** · **Not verified** · **Decisions for me**.
+- **No Claude attribution:** commits and PR bodies never include a `Co-Authored-By: Claude …` line or a "Generated with Claude Code" line (Sabique's choice, 2026-12-05).
 
 ## 5. Definition of done (every stage)
 
