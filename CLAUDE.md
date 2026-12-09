@@ -58,6 +58,7 @@ If this file disagrees with a document above, the document wins and this file ge
 - **Branch:** `claude/<stage-id>-<short-kebab-name>` (fixes `claude/fix-<what>`, docs `claude/docs-<what>`).
 - **Commit:** `<STAGE-ID>: <imperative summary under ~70 chars>` (or `Fix:` / `Docs:`), then a short bullet body (what + why). Never "update", "fix stuff", "wip". One commit per stage.
 - **PR title** = commit title. **PR body:** What changed · Why · How to test it on my PC · Not verified · Decisions for me.
+- **No Claude attribution** in commits or PR bodies: no `Co-Authored-By: Claude …` line, no "Generated with Claude Code" line.
 
 ## 8. Commands
 **For Sabique** (PowerShell, repo root):

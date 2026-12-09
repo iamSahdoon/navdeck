@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**S0 — Setup and "Hello NavDeck"** · Local (Windows) · Opus · branch `claude/s0-setup`
+**C1 — Data shapes and hotkey text** · Local (Windows) · Sonnet · branch `claude/c1-models-hotkey`
 
 ## Stages
 
@@ -15,7 +15,7 @@ All stages run **locally (Windows)**.
 
 | ID | Name | Model | Status |
 |---|---|---|---|
-| S0 | Setup and "Hello NavDeck" | Opus | In progress — stopped at step 6: Git init + first docs-only commit (steps 1–5 done: prerequisites OK, Python 3.14.10; `.gitignore` created as approved; `brainstorms/` will be committed) — folder `E:\Study materials\projects\navdeck` confirmed; doc check done |
+| S0 | Setup and "Hello NavDeck" | Opus | Done — 2026-12-05 · branch `claude/s0-setup`, the repo's first PR (private repo https://github.com/iamSahdoon/navdeck) |
 | C1 | Data shapes and hotkey text | Sonnet | Not started |
 | C2 | Project store (saving, rules, sorting, search) | Sonnet | Not started |
 | C3 | IDE choosing, launching and folder checks | Sonnet | Not started |
@@ -42,6 +42,9 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-04 · S0 · Install Python 3.14 **without** "Add python.exe to PATH" · Python 3.15 is already the PC's default `python`; NavDeck only needs `py -3.14` + its venv, so other projects stay unchanged · MASTER_PROMPT Part A4
 - 2026-12-04 · S0 · Git identity kept as already set (GitHub username as name; real email chosen over noreply) · Sabique's choice; revisit before going public in F1 · —
 - 2026-12-04 · S0 · `.gitignore` approved exactly as MASTER_PROMPT Part C3; `brainstorms/` is committed while the repo is private · Keeps the planning reasoning next to the code; decide again in F1 · —
+- 2026-12-05 · S0 · Installed and pinned: PySide6 `~=6.12.1`, pytest `~=9.2`, pytest-qt `~=4.5`, ruff `~=0.17.6`, pyinstaller `~=6.22` (installed 6.12.1 / 9.2.0 / 4.5.0 / 0.17.6 / 6.22.3) · All within the documented ranges; pinned for repeatable installs · pyproject.toml
+- 2026-12-05 · S0 · No Claude attribution in commits or PR bodies (no `Co-Authored-By: Claude` / "Generated with Claude Code" lines) · Sabique's choice: commits credited to his account only · development_approach §4, CLAUDE.md §7
+- 2026-12-05 · S0 · Added `*.egg-info/` to `.gitignore` · `pip install -e` creates `src/navdeck.egg-info/` (generated install info); it slipped into the first S0 commit and was removed before pushing · .gitignore, MASTER_PROMPT Part C3
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.

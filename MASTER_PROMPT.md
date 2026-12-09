@@ -141,6 +141,7 @@ dev-data/
 build/
 dist/
 *.exe
+*.egg-info/
 
 # Python caches and tool caches
 __pycache__/
