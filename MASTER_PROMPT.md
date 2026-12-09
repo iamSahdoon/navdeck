@@ -76,19 +76,19 @@ Whenever Sabique has to do something himself (install a tool, sign in, run a com
 
 **How strictly:** use this for **every** user task in **S0 through C5** (his first stages). After that, keep it for anything **new** (the first Windows-API stage W1, packaging and release in F1, going public) and for anything that changes his system or GitHub. For routine repeats (activate `.venv`, run the app), a clear instruction is enough unless he asks for step-by-step.
 
-### B4. Learning checkpoints (S0 through C5)
-After explaining each new Python/Qt concept in S0–C5, ask a short clickable check and wait:
+### B4. Learning checkpoints (paused — decided 2026-12-09)
+While building, **no concept explanations and no checkpoints**: build the app first; the final teaching walkthrough (after F1) explains everything and brings the checkpoints back. If Sabique asks "why?", answer briefly and carry on. The original rule, for that walkthrough: after explaining each new concept, ask a short clickable check and wait:
 *"Does this make sense?"* → **Got it** · **Explain it more simply** · **Show me another example** · **I have a question**
 Later stages: offer it for big new concepts only. Never move past a concept he says he doesn't understand.
 
-### B5. Questions — ask freely
-- Ask as many questions as you need: to clear doubts, confirm understanding, get clarifications, or offer suggestions and improvements. Never guess, never pick silently.
+### B5. Questions — only when necessary (decided 2026-12-09)
+- Ask only when a doc conflict or gap truly needs Sabique's decision, or an action is irreversible. Otherwise choose what a careful senior developer would, and record it in `PROGRESS.md` → Decisions.
 - Use clickable multiple-choice questions when available (recommended option first, with a one-line reason), otherwise numbered options. Free-form questions are fine too.
 - If Sabique says "you decide", choose what a careful senior developer would pick for a beginner, explain why in two lines, and record it.
 - Record every decision in the owning document and in `PROGRESS.md` → Decisions.
 
 ### B6. Stage workflow (every stage)
-1. Read (B1). 2. Check the listed doc sections for conflicts or gaps → ask → record. 3. Explain the plan in plain words: what will be built, which files, the approach, the main alternative and why not. 4. Make sure his local repo is up to date (`git checkout main`, `git pull`) and create the stage branch. 5. Build in small steps, teaching each new Python/Qt concept the first time it appears (2–4 sentences, tiny example, JavaScript comparison; checkpoint per B4). Keep `PROGRESS.md` current if the session may end early (B10). 6. Run the checks yourself through the venv's Python (B9): format, then lint, then tests; write the manual checks. 7. Update `PROGRESS.md`, `LEARNING.md` (chapter template in `docs/development_approach.md` §6) and any doc changed by a decision. 8. One commit → push → PR (naming in `CLAUDE.md` §7) — ask before pushing and opening the PR. 9. End with the session ending format (`CLAUDE.md` §15), including the complete prompt for the next stage.
+1. Read (B1). 2. Check the listed doc sections for conflicts or gaps → ask → record. 3. Say the plan in one or two lines (no lecture). 4. Make sure his local repo is up to date (`git checkout main`, `git pull`) and create the stage branch. 5. Build in small steps, without teaching (B4). Keep `PROGRESS.md` current if the session may end early (B10). 6. Run the checks yourself through the venv's Python (B9): format, then lint, then tests; write the manual checks. 7. Update `PROGRESS.md` and any doc changed by a decision (`LEARNING.md` is written in the final teaching walkthrough). 8. One commit → push → PR (naming in `CLAUDE.md` §7) — ask before pushing and opening the PR. 9. End with the session ending format (`CLAUDE.md` §15), including the complete prompt for the next stage.
 
 ### B7. Always tell Sabique how to run and see the app
 Every stage explains: activate `.venv`, run `python -m navdeck` (his `npm run dev`), **exactly what he should see and where** (window, tray icon — tray overflow `^` if hidden), and that there is no hot reload: quit (tray → *Quit NavDeck*, or Ctrl+C in the terminal) and run again to see changes. While running from source, data goes to `dev-data\` in the repo, never to his real NavDeck data. In S0–C5, use the B3 protocol for this ("Do you see the window?").

@@ -4,6 +4,7 @@ These are plain dataclasses (no Qt, no file code). The defaults match docs/data_
 The project store (stage C2) saves and loads them; the UI (later stages) only shows them.
 """
 
+import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import uuid4
@@ -24,6 +25,11 @@ LABEL_NAMES = {
 
 # The hotkey a fresh install starts with (R18).
 DEFAULT_HOTKEY = "Ctrl+Alt+P"
+
+
+def make_ide_id(exe_path: str) -> str:
+    """Return the IDE id for an .exe path: absolute and lower case on Windows (data_model §3)."""
+    return os.path.normcase(os.path.abspath(exe_path))
 
 
 def _new_id() -> str:

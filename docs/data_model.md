@@ -19,7 +19,7 @@
 **Data folder**
 | How NavDeck runs | Data folder | How it's found |
 |---|---|---|
-| Installed (`NavDeck.exe`, PyInstaller "frozen") | `%LOCALAPPDATA%\NavDeck\` e.g. `C:\Users\Sabique\AppData\Local\NavDeck\` | `QStandardPaths.writableLocation(AppLocalDataLocation)` with application name `NavDeck` and an empty organisation name |
+| Installed (`NavDeck.exe`, PyInstaller "frozen") | `%LOCALAPPDATA%\NavDeck\` e.g. `C:\Users\Sabique\AppData\Local\NavDeck\` | `project_store.get_data_folder()`: the `LOCALAPPDATA` environment variable + `NavDeck` (same folder Qt's `QStandardPaths` would give; plain Python keeps `project_store` free of Qt) |
 | From source (`python -m navdeck`) | `<repo>\dev-data\` (in `.gitignore`) | `sys.frozen` is not set → use the repo folder |
 | Tests | a temporary folder (`tmp_path`) | passed in by the test |
 

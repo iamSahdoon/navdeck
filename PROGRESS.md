@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**C2 — Project store (saving, rules, sorting, search)** · Local (Windows) · Sonnet · branch `claude/c2-project-store`
+**C3 — IDE choosing, launching and folder checks** · Local (Windows) · Sonnet · branch `claude/c3-ide-launcher`
 
 ## Stages
 
@@ -16,8 +16,8 @@ All stages run **locally (Windows)**.
 | ID | Name | Model | Status |
 |---|---|---|---|
 | S0 | Setup and "Hello NavDeck" | Opus | Done — 2026-12-05 · branch `claude/s0-setup`, the repo's first PR [#1](https://github.com/iamSahdoon/navdeck/pull/1), merged (private repo https://github.com/iamSahdoon/navdeck) |
-| C1 | Data shapes and hotkey text | Sonnet | Done — 2026-12-09 · branch `claude/c1-models-hotkey` (PR link is added to this row in C2 once it exists) |
-| C2 | Project store (saving, rules, sorting, search) | Sonnet | Not started |
+| C1 | Data shapes and hotkey text | Sonnet | Done — 2026-12-09 · branch `claude/c1-models-hotkey`, PR [#2](https://github.com/iamSahdoon/navdeck/pull/2), merged |
+| C2 | Project store (saving, rules, sorting, search) | Sonnet | Done — 2026-12-09 · branch `claude/c2-project-store` (PR link is added to this row in C3) |
 | C3 | IDE choosing, launching and folder checks | Sonnet | Not started |
 | C4 | Platform layer skeleton and theme | Opus | Not started |
 | C5 | The panel and the tile grid | Opus | Not started |
@@ -46,6 +46,12 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-05 · S0 · No Claude attribution in commits or PR bodies (no `Co-Authored-By: Claude` / "Generated with Claude Code" lines) · Sabique's choice: commits credited to his account only · development_approach §4, CLAUDE.md §7
 - 2026-12-05 · S0 · Added `*.egg-info/` to `.gitignore` · `pip install -e` creates `src/navdeck.egg-info/` (generated install info); it slipped into the first S0 commit and was removed before pushing · .gitignore, MASTER_PROMPT Part C3
 - 2026-12-09 · C1 · Every session ending lists every step Sabique must follow in full (testing, review/merge clicks, next-session routine, the prompt) — never "same as before" · Sabique's request at the end of S0 · development_approach §10, CLAUDE.md §15
+- 2026-12-09 · C2 · **Build first, teach at the end.** From C2 on: no concept explanations, no learning checkpoints, no per-stage `LEARNING.md` chapter, plan stated in 1–2 lines, questions only when necessary. After F1 a teaching walkthrough explains the whole app and writes the remaining `LEARNING.md` chapters (C2 onward) · Sabique: the explaining takes too long; wants the app first · CLAUDE.md §1/§11/§12/§13/§15, development_approach §2/§5/§6/§7/§10, MASTER_PROMPT B4/B5/B6
+- 2026-12-09 · C2 · `load()` returns `LoadResult(first_launch, was_broken)` (a broken file counts as a first launch too); `add_project()` returns `(project, was_added)` — a duplicate gives the existing project and `False`; `relocate_project()` returns `False` when another project uses that folder · Docs said only "result" · project_store.py
+- 2026-12-09 · C2 · Data folder found with the `LOCALAPPDATA` environment variable (frozen) or the repo's `dev-data/` (source), not `QStandardPaths` · C2 spec says keep Qt out of `project_store`; same folder · data_model §1
+- 2026-12-09 · C2 · `reset_settings()` sets `default_ide` to `None` and keeps `notified_update`; the app re-picks the default IDE by the fixed order once IDE detection exists (C3/C9) · R27 needs the IDE list, which the store doesn't have · project_store.py
+- 2026-12-09 · C2 · `make_ide_id()` (normcase + abspath) lives in `models.py` so the store (C2) and the IDE launcher (C3) share it; custom IDEs are stored by that id · data_model §3 · models.py
+- 2026-12-09 · C2 · Search trims spaces around the query; equal names are ordered by path so Undo never reshuffles them · Docs silent · project_store.py
 - 2026-12-09 · C1 · Hotkey text is read leniently: capitals and spaces don't matter (`ctrl + alt + p` is valid); `format_hotkey` always writes the standard form `Ctrl+Alt+P` · Matches the tolerant-reading rule; a hand-edited file still works · requirements R18, data_model §2
 - 2026-12-09 · C1 · Allowed hotkey keys: A–Z, 0–9 and F1–F12 (not F13–F24) · The keys on a normal keyboard; simplest rule to explain and test · requirements R18
 - 2026-12-09 · C1 · A repeated modifier (`Ctrl+Ctrl+P`) is invalid · Docs were silent; a repeat is almost certainly a mistake · requirements R18

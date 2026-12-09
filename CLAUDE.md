@@ -7,7 +7,7 @@
 A small Windows tray app (Python 3.14 + PySide6 6.12) for opening development projects quickly. A hotkey (Ctrl+Alt+P) or tray click opens a panel above the tray showing projects as a seamless 3-column grid of square tiles; one click opens a project in its IDE, always in a new window. The panel copies Windows' own flyout look (accent/dark/light, acrylic). Windows 10 21H2+ and 11; tested on Windows 10.
 Names: display **NavDeck**; repo, folder and package **navdeck** (`src/navdeck/`).
 
-The owner, Sabique, is an **absolute Python beginner** (knows JavaScript, React, Node, MongoDB, Vitest, Git). The goal is to build NavDeck **and** teach Python while building it.
+The owner, Sabique, is an **absolute Python beginner** (knows JavaScript, React, Node, MongoDB, Vitest, Git). The goal is to **build NavDeck first**; once the app works, a final teaching walkthrough explains how it works (decided 2026-12-09). While building, don't stop to teach.
 
 ## 2. Read order (every session)
 1. `CLAUDE.md` (this file)
@@ -86,21 +86,21 @@ Installer: compile `packaging/navdeck.iss` with Inno Setup (F1). No hot reload: 
 - If blocked, stop and explain with options. Don't loop on a failing approach.
 
 ## 11. Teaching rules
-- **Before coding:** explain the plan — what will be built, which files, the approach, the main alternative and why not.
-- Explain every **new Python/Qt concept or library the first time it appears**: 2–4 plain sentences, a tiny example, a JavaScript/React comparison where it helps.
-- When Sabique asks "why?" or "how does this work?" — stop and explain before continuing.
-- **After the stage, add a `LEARNING.md` section:** What we built · File by file · Key code walkthrough (2–4 snippets, line by line) · Concepts and libraries · Why these decisions (and what would break otherwise) · Try it yourself (commands + one small exercise) · Check yourself (3–5 questions, answers at the end). Update the concept index.
+**Build first, teach at the end (decided 2026-12-09).** Per stage: no concept explanations, no learning checkpoints, no new `LEARNING.md` chapter. Keep the code readable (docstrings, why-comments) so it can be taught later.
+- Before coding: one or two lines on what the stage will build — no plan lecture.
+- If Sabique asks "why?" or "how does this work?" — answer that question briefly, then carry on.
+- **After the app works (after F1):** a teaching walkthrough session writes the rest of `LEARNING.md` (template in `docs/development_approach.md` §6), covering stages C2 onward. The C1 chapter already exists.
 
 ## 12. Questions and guiding
-- **Ask freely:** as many questions as needed to clear doubts, confirm understanding, get clarifications, or offer suggestions. Use clickable options when available (recommended first, one-line reason); free-form is fine. Never guess or pick silently.
+- **Ask only when necessary** (decided 2026-12-09): when a doc conflict or gap truly needs his decision, or something is irreversible. Otherwise choose what a careful senior developer would, record it in `PROGRESS.md` → Decisions, and carry on. Use clickable options (recommended first, one-line reason).
 - "You decide" → choose what a careful senior developer would pick for a beginner, explain in two lines, record it.
 - Before coding each stage: check the listed docs for conflicts/gaps; ask; record in the owning doc + `PROGRESS.md` → Decisions.
 - **Guide every step — never assume** Sabique already did something (installed a tool, activated `.venv`, pulled `main`). Give exact commands in their own code blocks, where to run them, and what he should see; wait for his result when the next step depends on it. Never assume his folder location, names or accounts — ask.
 - **Guided-steps protocol (`MASTER_PROMPT.md` Part B3):** for any task he must do himself — why → exact steps → what he should see → a clickable "Did you do it?" question (Done · I'm stuck · I see something different · Explain again) → **wait** for his answer → verify where possible. Strict for every task in S0–C5; afterwards for anything new (W1, F1, going public) or system/GitHub-changing.
-- **Learning checkpoints (S0–C5):** after each new concept, ask "Does this make sense?" (Got it · Explain more simply · Another example · I have a question) and wait.
+- **No learning checkpoints** while building (decided 2026-12-09); they return in the final teaching walkthrough.
 
 ## 13. Definition of done
-Ruff clean · pytest green (new logic has tests) · manual Windows checks written out for Sabique (he runs the app; Claude checks with pytest) · docstrings and why-comments · platform and pure-module rules respected · docs, `PROGRESS.md`, `LEARNING.md` updated · no unnecessary complexity · no secrets.
+Ruff clean · pytest green (new logic has tests) · manual Windows checks written out for Sabique (he runs the app; Claude checks with pytest) · docstrings and why-comments · platform and pure-module rules respected · docs and `PROGRESS.md` updated (`LEARNING.md` only in the final teaching walkthrough) · no unnecessary complexity · no secrets.
 
 ## 14. "How to test it on my PC" standard (every stage and fix)
 Numbered PowerShell steps, each with the expected result:
@@ -120,7 +120,7 @@ Numbered PowerShell steps, each with the expected result:
 2. **"Your next steps"** — exactly three parts, written in full:
    - **A. Test it on your PC** — the §14 standard.
    - **B. Review and merge** — PR link; *Files changed* → review → *Conversation* → *Merge pull request* → *Confirm merge* → *Delete branch*; then `git checkout main` and `git pull`, each in its own code block; what to do if something looks wrong (don't merge; describe it in a new session → `claude/fix-<what>`).
-   - **C. Next session** — next stage id + one line on what it builds; **Local (Windows)**; the **recommended model** and why; how to start it (first `git checkout main` + `git pull` in PowerShell or VS Code's terminal; then Claude Code desktop app → new session → **Local** (not cloud) → choose the `navdeck` folder → pick the recommended model → paste the prompt; Terminal alternative: PowerShell in the folder → `claude` → `/model`); and **the exact prompt to paste**, complete and self-contained, in one code block, starting with: *"Work as if you were 100 times more capable — shown through simplicity…"* and including: stage id, branch name, read order (including resuming from `PROGRESS.md` if the stage is in progress), and the standing rules (beginner teaching; guide every step without assuming; the guided-steps protocol and learning checkpoints in early stages; ask questions freely — to clear doubts, get clarifications or make suggestions — with clickable choices and a recommendation when there's a real choice; conflict check; update docs + PROGRESS.md + LEARNING.md; call the venv's Python directly; platform-layer rule; never commit secrets; ask before irreversible actions; stop and explain if blocked; the testing standard; this ending format).
+   - **C. Next session** — next stage id + one line on what it builds; **Local (Windows)**; the **recommended model** and why; how to start it (first `git checkout main` + `git pull` in PowerShell or VS Code's terminal; then Claude Code desktop app → new session → **Local** (not cloud) → choose the `navdeck` folder → pick the recommended model → paste the prompt; Terminal alternative: PowerShell in the folder → `claude` → `/model`); and **the exact prompt to paste**, complete and self-contained, in one code block, starting with: *"Work as if you were 100 times more capable — shown through simplicity…"* and including: stage id, branch name, read order (including resuming from `PROGRESS.md` if the stage is in progress), and the standing rules (build first, no teaching during the build; guide every step Sabique does himself without assuming; the guided-steps protocol; ask questions only when necessary, with clickable choices and a recommendation; conflict check; update docs + PROGRESS.md; call the venv's Python directly; platform-layer rule; never commit secrets; ask before irreversible actions; stop and explain if blocked; the testing standard; this ending format).
 
 ## 16. Model per stage
 Opus: architecture, Windows APIs, hotkey, acrylic, tricky Qt window behaviour, packaging, final verification. Sonnet: routine features, small fixes, docs, tests. Each stage names its model.

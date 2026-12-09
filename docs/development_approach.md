@@ -22,11 +22,11 @@ In practice:
 One stage per session. Every stage, in this order:
 1. **Read** `CLAUDE.md` → `PROGRESS.md` → `MASTER_PROMPT.md` Parts B–F and the stage in Part G → only the document sections it names.
 2. **Check** for conflicts or gaps between those sections; ask about each (clickable questions); record answers in the owning doc and `PROGRESS.md` → Decisions.
-3. **Explain the plan** before coding: what will be built, which files, the approach, the main alternative and why not.
+3. **Say the plan in one or two lines** before coding (no lecture; teaching happens at the end of the app, §6).
 4. **Create the branch** (§4).
-5. **Build** in small steps, teaching each new concept the first time it appears (§6). If the session may end before the stage is done, record "In progress — stopped at step N: <next>" in `PROGRESS.md` so the next session resumes there.
+5. **Build** in small steps (no teaching during the build, §6). If the session may end before the stage is done, record "In progress — stopped at step N: <next>" in `PROGRESS.md` so the next session resumes there.
 6. **Test**: `ruff format .`, then `ruff check .` clean, `pytest` green (Claude runs these through `.venv/Scripts/python.exe -m …`), plus the stage's manual checks listed for the user.
-7. **Update** `PROGRESS.md`, `LEARNING.md`, and any doc the stage changed.
+7. **Update** `PROGRESS.md` and any doc the stage changed.
 8. **One commit** → push → **open the PR** (§4).
 9. **End** with the session ending format (§10).
 10. You review, test on your PC, and merge. Then `git checkout main` and `git pull`.
@@ -63,18 +63,15 @@ Rules:
 - [ ] The stage's manual Windows checks are written out for you (you run the app; Claude checks its work with pytest).
 - [ ] Docstrings on every new file and public function/class; "why" comments on non-obvious lines.
 - [ ] No OS-specific import outside `platform_support/windows.py`; no Qt import in pure modules.
-- [ ] Docs updated if anything was decided or changed; `PROGRESS.md` and `LEARNING.md` updated.
+- [ ] Docs updated if anything was decided or changed; `PROGRESS.md` updated (`LEARNING.md` only in the final teaching walkthrough).
 - [ ] No unnecessary complexity added (re-read the diff asking "is there a simpler way?").
 - [ ] Never commit secrets (tokens, passwords, personal data). `dev-data/` and `.venv/` are ignored.
 
 ## 6. Teaching standard
 
-You are learning Python while building. If you can't explain a part of your own app afterwards, the job isn't done.
-- **Before coding:** explain the plan in plain words — files, approach, the main alternative and why not.
-- **New concepts:** explain every new Python/Qt concept or library the first time it appears, in 2–4 simple sentences with a tiny example, comparing to JavaScript/React where it helps.
-- **"Why?" / "How does this work?"** from you → stop and explain before continuing.
+**Decided 2026-12-09: build the app first, teach at the end.** While building there are no concept explanations, no checkpoints and no per-stage `LEARNING.md` chapter. If you ask "why?" or "how does this work?", the session answers briefly and carries on. After the app works (after F1), a teaching walkthrough session explains how it works, stage by stage, and writes the remaining `LEARNING.md` chapters (C1's already exists). If you can't explain a part of your own app afterwards, the job isn't done.
 - **Code style for beginners:** a docstring at the top of every file and on every public function/class; short comments explaining *why*; simple code an intern can follow.
-- **After the stage, add a section to `LEARNING.md`:**
+- **In the final teaching walkthrough, add a section to `LEARNING.md` per stage:**
   1. **What we built**
   2. **File by file** — what each file does and how they connect
   3. **Key code walkthrough** — 2–4 snippets explained line by line
@@ -82,16 +79,16 @@ You are learning Python while building. If you can't explain a part of your own 
   5. **Why these decisions** — and what would break otherwise
   6. **Try it yourself** — commands, plus one small exercise to practise the concept
   7. **Check yourself** — 3–5 questions, answers at the end
-- Add new concepts to the index at the top of `LEARNING.md`.
+- Add the concepts to the index at the top of `LEARNING.md`.
 
 ## 7. Questions and guiding
 
-- **Ask freely:** as many questions as needed — to clear doubts, confirm understanding, get clarifications, or suggest improvements. Use clickable multiple-choice questions when available (recommended option first, one-line reason); free-form questions are fine. Never guess.
+- **Ask only when necessary** (decided 2026-12-09): a doc conflict or gap that needs your decision, or something irreversible. Otherwise pick what a careful senior developer would and record it. Use clickable questions (recommended option first, one-line reason).
 - If Sabique says "you decide" / "I don't know": pick what a careful senior developer would choose for a beginner, explain why in two lines, and record it.
 - Record answers in the owning doc and `PROGRESS.md` → Decisions.
 - **Guide every step — never assume.** Don't assume Sabique has installed a tool, activated `.venv`, pulled `main` or signed in to `gh`; check or ask him to run a command and report. Give exact commands in their own code blocks, where to run them, and what he should see. Wait for his result when the next step depends on it. Explain briefly why each step exists. Never assume his folder location, names or accounts — ask.
 - **Guided-steps protocol** (`MASTER_PROMPT.md` Part B3): for every task Sabique must do himself — why → exact steps → what he should see → a clickable "Did you do it?" question (Done · I'm stuck · I see something different · Explain again) → wait for his answer → verify where possible. Strict for every task in S0–C5; afterwards for anything new (W1, F1, going public) or anything that changes his system or GitHub.
-- **Learning checkpoints** (S0–C5): after each new concept, a clickable "Does this make sense?" (Got it · Explain more simply · Another example · I have a question), and wait. Later: only for big new concepts.
+- **Learning checkpoints:** none while building (decided 2026-12-09); they return in the final teaching walkthrough.
 
 ## 8. Testing approach
 
@@ -134,7 +131,7 @@ Written out in full, in every PR body and every session ending:
      git pull
      ```
      What to do if something looks wrong: don't merge; describe the problem in a new session (fix branch `claude/fix-<what>`), or comment on the PR.
-   - **C. Next session** — the next stage id and one line on what it builds; **Local (Windows)**; the **recommended model** and why; how to start it (first `git checkout main` + `git pull` in PowerShell or VS Code's terminal; then Claude Code desktop app → new session → **Local** (not cloud) → choose the `navdeck` folder → pick the recommended model → paste the prompt; Terminal alternative: PowerShell in the folder → `claude` → `/model`); and **the exact prompt to paste**, complete and self-contained, in one code block. The prompt starts with the simplicity principle ("Work as if you were 100 times more capable — shown through simplicity…") and includes: stage id, branch name, read order (including resuming from `PROGRESS.md`), and the standing rules (beginner teaching; guide every step without assuming; the guided-steps protocol and learning checkpoints in early stages; ask questions freely — doubts, clarifications, suggestions — with clickable choices and a recommendation when there's a real choice; conflict check; update docs + `PROGRESS.md` + `LEARNING.md`; call the venv's Python directly; platform-layer rule; never commit secrets; ask before irreversible or outward-facing actions; stop and explain if blocked; the testing standard; the ending format).
+   - **C. Next session** — the next stage id and one line on what it builds; **Local (Windows)**; the **recommended model** and why; how to start it (first `git checkout main` + `git pull` in PowerShell or VS Code's terminal; then Claude Code desktop app → new session → **Local** (not cloud) → choose the `navdeck` folder → pick the recommended model → paste the prompt; Terminal alternative: PowerShell in the folder → `claude` → `/model`); and **the exact prompt to paste**, complete and self-contained, in one code block. The prompt starts with the simplicity principle ("Work as if you were 100 times more capable — shown through simplicity…") and includes: stage id, branch name, read order (including resuming from `PROGRESS.md`), and the standing rules (build first, no teaching during the build; guide every step you do yourself without assuming; the guided-steps protocol; ask questions only when necessary, with clickable choices and a recommendation; conflict check; update docs + `PROGRESS.md`; call the venv's Python directly; platform-layer rule; never commit secrets; ask before irreversible or outward-facing actions; stop and explain if blocked; the testing standard; the ending format).
 
 ## 11. Conflict rule
 
