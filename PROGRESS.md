@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**C3 — IDE choosing, launching and folder checks** · Local (Windows) · Sonnet · branch `claude/c3-ide-launcher`
+**C4 — Platform layer skeleton and theme** · Local (Windows) · Opus · branch `claude/c4-platform-theme`
 
 ## Stages
 
@@ -17,8 +17,8 @@ All stages run **locally (Windows)**.
 |---|---|---|---|
 | S0 | Setup and "Hello NavDeck" | Opus | Done — 2026-12-05 · branch `claude/s0-setup`, the repo's first PR [#1](https://github.com/iamSahdoon/navdeck/pull/1), merged (private repo https://github.com/iamSahdoon/navdeck) |
 | C1 | Data shapes and hotkey text | Sonnet | Done — 2026-12-09 · branch `claude/c1-models-hotkey`, PR [#2](https://github.com/iamSahdoon/navdeck/pull/2), merged |
-| C2 | Project store (saving, rules, sorting, search) | Sonnet | Done — 2026-12-09 · branch `claude/c2-project-store` (PR link is added to this row in C3) |
-| C3 | IDE choosing, launching and folder checks | Sonnet | Not started |
+| C2 | Project store (saving, rules, sorting, search) | Sonnet | Done — 2026-12-09 · branch `claude/c2-project-store`, PR [#3](https://github.com/iamSahdoon/navdeck/pull/3), merged |
+| C3 | IDE choosing, launching and folder checks | Sonnet | Done — 2026-12-09 · branch `claude/c3-ide-launcher` (PR link is added to this row in C4) |
 | C4 | Platform layer skeleton and theme | Opus | Not started |
 | C5 | The panel and the tile grid | Opus | Not started |
 | C6 | Managing projects in the panel | Sonnet | Not started |
@@ -56,6 +56,13 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-09 · C1 · Allowed hotkey keys: A–Z, 0–9 and F1–F12 (not F13–F24) · The keys on a normal keyboard; simplest rule to explain and test · requirements R18
 - 2026-12-09 · C1 · A repeated modifier (`Ctrl+Ctrl+P`) is invalid · Docs were silent; a repeat is almost certainly a mistake · requirements R18
 - 2026-12-09 · C1 · `DEFAULT_HOTKEY = "Ctrl+Alt+P"` lives in `models.py` (used by `Settings`); `Project` lists `name` and `path` first because dataclass fields without defaults must come before fields with defaults · Docs silent; keeps `hotkey.py` free of settings knowledge · models.py
+- 2026-12-09 · C3 · `choose_ide()` returns `(ide, notice_key)` with the keys `n_saved_ide_missing`, `n_default_ide_missing`, `n_no_ide` (or `None` for a normal open); the tray (C7) builds the sentence from the design copy · The module stays free of UI text; `n_opening` is the caller's job when the key is `None` · ide_launcher.py
+- 2026-12-09 · C3 · Saved IDE missing **and** default IDE missing → first IDE in the list with `n_default_ide_missing` · R10 covered each fallback alone, not both together · requirements R10
+- 2026-12-09 · C3 · No default chosen (`default_ide` is `None`, e.g. after "Reset all settings") but IDEs exist → the first IDE in the list, no notice · Nothing was "not found", so no warning; R10's "no IDE" notice is only for an empty list · requirements R10
+- 2026-12-09 · C3 · `ide_name_from_id(id)` gives the short name ("VS Code", "IntelliJ IDEA", …) from the exe file name, for "was not found" notices about an IDE that is no longer in the list · The notices name an IDE that isn't listed, so the list can't supply its name · ide_launcher.py
+- 2026-12-09 · C3 · A custom IDE that is the same program as a detected IDE is listed once (the detected one) · Browsing to `Code.exe` would otherwise show VS Code twice · ide_launcher.py
+- 2026-12-09 · C3 · `launch()` starts the program with stdin/stdout/stderr set to `DEVNULL` · The installed app has no console, and Windows can refuse to start a program that inherits streams that don't exist · ide_launcher.py
+- 2026-12-09 · C3 · `find_missing()` starts all folder checks at once and waits one shared 2 s (each folder still gets the full 2 s); the pool is shut down without waiting · Waiting for each folder in turn would take 2 s × the number of unreachable folders; a hung network folder must not block the panel · folder_check.py, architecture §6
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.

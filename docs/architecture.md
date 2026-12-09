@@ -26,7 +26,7 @@ All in `src/navdeck/`.
 | `models.py` | no | **Data shapes.** Dataclasses `Project`, `Settings`, `CustomIde`, `IdeInfo`, `Appearance`, and label constants. |
 | `project_store.py` | no | **The data and its rules.** Load/save `navdeck.json` (safe save, tolerant read, broken-file handling); add, remove, undo, pin, label, locate, saved IDE, settings changes, reset; duplicate check; `sorted_projects()` and `search()`. |
 | `folder_check.py` | partly | **Folder-exists checks.** A plain function that checks paths with a 2 s limit each, plus a small Qt helper that runs it in the background and emits the result. |
-| `ide_launcher.py` | no | **IDEs.** Merge detected + custom IDEs into one ordered list; choose the IDE for a project with all fallbacks (R10); build the exact command; start it with `subprocess.Popen`. |
+| `ide_launcher.py` | no | **IDEs.** Merge detected + custom IDEs into one ordered list; choose the IDE for a project with all fallbacks (R10); build the exact command; start it with `subprocess.Popen`. `choose_ide()` returns the notice *key* (not text); `ide_name_from_id()` names an IDE that is no longer in the list. |
 | `hotkey.py` | no | **Hotkey text.** Parse, validate and format hotkey strings like `"Ctrl+Alt+P"` (R18). |
 | `theme.py` | no | **Colours.** Turn an `Appearance` into the design tokens (accent darkening, contrast ≥ 4.5:1) and produce the Qt style sheet text. |
 | `update_check.py` | partly | **Update check.** Compare versions; fetch the latest GitHub release tag (`urllib`); a small Qt helper with a daily timer that runs the fetch in the background. |
@@ -101,7 +101,7 @@ A test (`tests/test_platform_contract.py`) checks that both `windows.py` and `un
 ## 6. Background work and the hotkey (thread-safety)
 
 - **Hotkey:** no thread. Windows posts `WM_HOTKEY` to our thread; Qt's event loop receives it; the native event filter calls `on_pressed` → `panel.toggle()` on the UI thread.
-- **Folder checks:** `folder_check.FolderChecker.check(projects)` submits one job to `QThreadPool`. Inside the job, a `ThreadPoolExecutor` checks each path with `Path.is_dir()`, waiting at most 2 s per path; a timeout or error counts as missing. The job emits `finished(set_of_missing_ids)`; Qt delivers it on the UI thread, where the panel updates tiles. A check started while another runs replaces its result (latest wins).
+- **Folder checks:** `folder_check.FolderChecker.check(projects)` submits one job to `QThreadPool`. Inside the job, a `ThreadPoolExecutor` starts one `Path.is_dir()` check per path at once and waits one shared 2 s (so each path gets the full 2 s); a timeout or error counts as missing, and the pool is shut down without waiting for a hung path. The job emits `finished(set_of_missing_ids)`; Qt delivers it on the UI thread, where the panel updates tiles. A check started while another runs replaces its result (latest wins).
 - **Update check:** a `QTimer` (first run after ~60 s, then every 24 h) starts one background job that calls `fetch_latest_version()`; the result comes back via a signal; the UI thread compares versions, updates Settings and shows the notification if `settings.notified_update` differs.
 - **Rule:** background code never touches widgets or `project_store`; it only emits a signal with plain data.
 
