@@ -115,6 +115,7 @@ Numbered PowerShell steps, each with the expected result:
 9. Quit NavDeck (tray → *Quit NavDeck*). Stay on the branch until you've merged; `git checkout main` comes only after merging (part B does it, then `git pull`).
 
 ## 15. Session ending format (final reply)
+**Always in full:** every ending lists every step Sabique has to follow — testing, review/merge clicks, the next-session routine and the prompt. Never "same as before".
 1. **Stage explanation:** what we built, key decisions, what passed, what failed, what wasn't verified.
 2. **"Your next steps"** — exactly three parts, written in full:
    - **A. Test it on your PC** — the §14 standard.

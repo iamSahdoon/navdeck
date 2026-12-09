@@ -59,7 +59,7 @@ root
 | `version` | int | file treated as v1 if missing | Higher than 1 → broken-file rule (§6). |
 | `settings.start_with_windows` | bool | `true` | |
 | `settings.default_ide` | string or null | `null` | If it points to an IDE that no longer exists, R10 fallback applies at launch time; the value is not changed automatically. |
-| `settings.hotkey` | string | `"Ctrl+Alt+P"` | Format: modifiers then key, joined by `+`, in the order Ctrl, Alt, Shift. Invalid → default. |
+| `settings.hotkey` | string | `"Ctrl+Alt+P"` | Format: modifiers then key, joined by `+`, in the order Ctrl, Alt, Shift. Capitals and spaces are accepted when reading (`hotkey.parse_hotkey`) and tidied when written back. Invalid → default. |
 | `settings.notified_update` | string or null | `null` | Prevents the same update notification on every start. |
 | `custom_ides[].exe_path` | string | entry dropped | |
 | `custom_ides[].name` | string | file name without `.exe` | |

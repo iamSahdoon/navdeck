@@ -265,7 +265,8 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 ### R18 — Settings: Hotkey
 **Behaviour**
 - A "click and press your shortcut" recorder showing the current hotkey, and a *Reset to Ctrl+Alt+P* link.
-- Valid: at least one of Ctrl or Alt (Shift optional) plus exactly one normal key (letter, number or F-key). Win-key combinations are not allowed.
+- Valid: at least one of Ctrl or Alt (Shift optional) plus exactly one normal key (letter, number or F1–F12). Win-key combinations and repeated modifiers (e.g. `Ctrl+Ctrl+P`) are not allowed.
+- Text is read leniently: capitals and spaces don't matter (`ctrl + alt + p` is `Ctrl+Alt+P`); it is always written back in the standard form.
 - Invalid combination → "Use Ctrl or Alt with one letter, number or F-key." and the old hotkey stays.
 - Combination used by another app → "That shortcut is in use by another app. Try another." and the old hotkey stays.
 - A valid new hotkey replaces the old one immediately and is saved.
