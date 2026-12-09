@@ -121,6 +121,8 @@ Written out in full, in every PR body and every session ending:
 
 ## 10. Session ending format (every session's final reply)
 
+**Always in full (Sabique's rule, 2026-12-09):** the ending lists every step Sabique has to follow — testing (each command with its expected result), review and merge (each click, then `git checkout main` and `git pull`), the next-session routine and the complete prompt. Never shorten to "same as last time" or "as before".
+
 1. **The stage explanation:** what we built, key decisions, what passed, what failed, what wasn't verified.
 2. **"Your next steps"**, with exactly three parts, written out in full:
    - **A. Test it on your PC** — the §9 standard.

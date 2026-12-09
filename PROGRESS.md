@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**C1 — Data shapes and hotkey text** · Local (Windows) · Sonnet · branch `claude/c1-models-hotkey`
+**C2 — Project store (saving, rules, sorting, search)** · Local (Windows) · Sonnet · branch `claude/c2-project-store`
 
 ## Stages
 
@@ -15,8 +15,8 @@ All stages run **locally (Windows)**.
 
 | ID | Name | Model | Status |
 |---|---|---|---|
-| S0 | Setup and "Hello NavDeck" | Opus | Done — 2026-12-05 · branch `claude/s0-setup`, the repo's first PR (private repo https://github.com/iamSahdoon/navdeck) |
-| C1 | Data shapes and hotkey text | Sonnet | Not started |
+| S0 | Setup and "Hello NavDeck" | Opus | Done — 2026-12-05 · branch `claude/s0-setup`, the repo's first PR [#1](https://github.com/iamSahdoon/navdeck/pull/1), merged (private repo https://github.com/iamSahdoon/navdeck) |
+| C1 | Data shapes and hotkey text | Sonnet | Done — 2026-12-09 · branch `claude/c1-models-hotkey` (PR link is added to this row in C2 once it exists) |
 | C2 | Project store (saving, rules, sorting, search) | Sonnet | Not started |
 | C3 | IDE choosing, launching and folder checks | Sonnet | Not started |
 | C4 | Platform layer skeleton and theme | Opus | Not started |
@@ -45,6 +45,11 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-05 · S0 · Installed and pinned: PySide6 `~=6.12.1`, pytest `~=9.2`, pytest-qt `~=4.5`, ruff `~=0.17.6`, pyinstaller `~=6.22` (installed 6.12.1 / 9.2.0 / 4.5.0 / 0.17.6 / 6.22.3) · All within the documented ranges; pinned for repeatable installs · pyproject.toml
 - 2026-12-05 · S0 · No Claude attribution in commits or PR bodies (no `Co-Authored-By: Claude` / "Generated with Claude Code" lines) · Sabique's choice: commits credited to his account only · development_approach §4, CLAUDE.md §7
 - 2026-12-05 · S0 · Added `*.egg-info/` to `.gitignore` · `pip install -e` creates `src/navdeck.egg-info/` (generated install info); it slipped into the first S0 commit and was removed before pushing · .gitignore, MASTER_PROMPT Part C3
+- 2026-12-09 · C1 · Every session ending lists every step Sabique must follow in full (testing, review/merge clicks, next-session routine, the prompt) — never "same as before" · Sabique's request at the end of S0 · development_approach §10, CLAUDE.md §15
+- 2026-12-09 · C1 · Hotkey text is read leniently: capitals and spaces don't matter (`ctrl + alt + p` is valid); `format_hotkey` always writes the standard form `Ctrl+Alt+P` · Matches the tolerant-reading rule; a hand-edited file still works · requirements R18, data_model §2
+- 2026-12-09 · C1 · Allowed hotkey keys: A–Z, 0–9 and F1–F12 (not F13–F24) · The keys on a normal keyboard; simplest rule to explain and test · requirements R18
+- 2026-12-09 · C1 · A repeated modifier (`Ctrl+Ctrl+P`) is invalid · Docs were silent; a repeat is almost certainly a mistake · requirements R18
+- 2026-12-09 · C1 · `DEFAULT_HOTKEY = "Ctrl+Alt+P"` lives in `models.py` (used by `Settings`); `Project` lists `name` and `path` first because dataclass fields without defaults must come before fields with defaults · Docs silent; keeps `hotkey.py` free of settings knowledge · models.py
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
