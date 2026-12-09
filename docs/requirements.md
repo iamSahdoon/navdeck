@@ -199,6 +199,8 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - **Fallbacks:**
   - Saved IDE not found → open in the default IDE; notification "IntelliJ IDEA was not found. Opening in VS Code (default) instead." The saved IDE stays saved.
   - Default IDE not found → NavDeck re-detects IDEs, opens in the first available by the fixed order (VS Code → Cursor → IntelliJ IDEA → PyCharm → Android Studio → custom IDEs, newest version first); notification "VS Code was not found. Opened in Cursor instead. Change your default IDE in Settings." The default is not changed automatically.
+  - Saved IDE **and** default IDE both not found → handled like "Default IDE not found" (first available by the fixed order, same notification).
+  - No default IDE chosen (e.g. after *Reset all settings*) but IDEs exist → the first available by the fixed order opens the project, with no notification.
   - No IDE at all (or user skipped the picker) → nothing opens; notification "No IDE found. Choose one in Settings."
   - The IDE program fails to start → notification "Couldn't open pearl-pdf in VS Code. Try Open with, or check the IDE." and details in the log. NavDeck cannot detect an IDE that starts and then crashes (accepted).
 
