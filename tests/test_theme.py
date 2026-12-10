@@ -1,0 +1,170 @@
+"""Tests for theme: contrast maths, accent darkening, mode choice, tokens and the style sheet."""
+
+import re
+from pathlib import Path
+
+import pytest
+from PySide6.QtWidgets import QLineEdit
+
+from navdeck.models import LABEL_NAMES, Appearance
+from navdeck.theme import (
+    LABEL_COLORS,
+    SIZES,
+    build_theme,
+    contrast_ratio,
+    darken_until_readable,
+    pick_mode,
+    style_sheet,
+)
+
+DESIGN_DOC = Path(__file__).resolve().parents[1] / "docs" / "product_design_system.md"
+
+MUSTARD = "#C9A227"
+TEAL = "#008080"
+NEON_YELLOW = "#DFFF00"
+NEAR_BLACK = "#111111"
+
+
+def accent_appearance(accent: str, transparency: bool = True) -> Appearance:
+    """Windows with this accent shown on Start and the taskbar."""
+    return Appearance(accent=accent, accent_on_taskbar=True, transparency=transparency)
+
+
+def design_doc_token_names(section_title: str) -> set[str]:
+    """Read the `token` names from the first column of one token table in the design doc."""
+    text = DESIGN_DOC.read_text(encoding="utf-8")
+    section = text.split(f"### {section_title}\n")[1].split("\n###")[0]
+    return set(re.findall(r"^\| `(\w+)`", section, flags=re.MULTILINE))
+
+
+# --- Contrast and darkening -------------------------------------------------------------------
+
+
+def test_contrast_ratio_of_known_pairs():
+    assert contrast_ratio("#000000", "#FFFFFF") == pytest.approx(21.0)
+    assert contrast_ratio("#FFFFFF", "#FFFFFF") == pytest.approx(1.0)
+    assert contrast_ratio("#777777", "#FFFFFF") == pytest.approx(4.48, abs=0.01)
+    assert contrast_ratio("#FFFFFF", "#000000") == contrast_ratio("#000000", "#FFFFFF")
+
+
+@pytest.mark.parametrize("accent", [MUSTARD, TEAL, NEON_YELLOW, NEAR_BLACK, "#FFFFFF"])
+def test_darkened_accent_reaches_the_minimum_contrast_with_white(accent):
+    assert contrast_ratio("#FFFFFF", darken_until_readable(accent)) >= 4.5
+
+
+def test_readable_accents_stay_unchanged():
+    assert darken_until_readable(TEAL) == TEAL
+    assert darken_until_readable(NEAR_BLACK) == NEAR_BLACK
+    assert darken_until_readable("#1a2b3c") == "#1A2B3C"  # always returned in upper case
+
+
+def test_bright_accent_is_darkened_but_keeps_its_hue():
+    darker = darken_until_readable(NEON_YELLOW)
+    assert darker != NEON_YELLOW
+    red, green, blue = (int(darker[i : i + 2], 16) for i in (1, 3, 5))
+    assert green > red > blue  # still a yellow-green, just darker
+
+
+# --- Mode choice ------------------------------------------------------------------------------
+
+
+def test_mode_follows_the_windows_settings():
+    assert pick_mode(accent_appearance(MUSTARD)) == "accent"
+    assert pick_mode(Appearance(accent=MUSTARD, dark_mode=True)) == "dark"
+    assert pick_mode(Appearance(accent=MUSTARD, dark_mode=False)) == "light"
+    high_contrast = Appearance(accent=MUSTARD, accent_on_taskbar=True, high_contrast=True)
+    assert pick_mode(high_contrast) == "high_contrast"
+
+
+def test_accent_on_taskbar_with_unknown_accent_uses_dark_or_light():
+    assert pick_mode(Appearance(accent=None, accent_on_taskbar=True, dark_mode=True)) == "dark"
+    assert pick_mode(Appearance(accent=None, accent_on_taskbar=True)) == "light"
+
+
+def test_fallback_look_is_the_light_theme():
+    assert build_theme(Appearance()) == build_theme(Appearance(dark_mode=False))
+    assert build_theme(Appearance())["mode"] == "light"
+
+
+# --- Token values -----------------------------------------------------------------------------
+
+
+def test_light_mode_values():
+    theme = build_theme(Appearance(dark_mode=False, transparency=True))
+    assert theme["surface"] == "#F3F3F3"
+    assert theme["text"] == "#1A1A1A"
+    assert theme["text_secondary"] == "#555555"
+    assert theme["hairline"] == "rgba(0,0,0,0.10)"
+    assert theme["search_bg"] == "#FFFFFF"
+    assert theme["focus_border"] == "#1A1A1A"
+    assert theme["surface_opacity"] == 0.95
+
+
+def test_dark_mode_values():
+    theme = build_theme(Appearance(dark_mode=True, transparency=True))
+    assert theme["surface"] == "#202020"
+    assert theme["text"] == "#FFFFFF"
+    assert theme["text_secondary"] == "rgba(255,255,255,0.75)"
+    assert theme["surface_opacity"] == 0.94
+
+
+def test_accent_mode_uses_the_darkened_accent_with_white_text():
+    theme = build_theme(accent_appearance(MUSTARD))
+    assert theme["surface"] == darken_until_readable(MUSTARD)
+    assert theme["text"] == "#FFFFFF"
+    assert theme["text_secondary"] == "rgba(255,255,255,0.80)"
+
+
+@pytest.mark.parametrize(
+    "appearance",
+    [
+        accent_appearance(MUSTARD),
+        accent_appearance(TEAL),
+        accent_appearance(NEON_YELLOW),
+        accent_appearance(NEAR_BLACK),
+        Appearance(dark_mode=True),
+        Appearance(dark_mode=False),
+        Appearance(high_contrast=True),
+    ],
+)
+def test_text_on_every_surface_reaches_the_minimum_contrast(appearance):
+    theme = build_theme(appearance)
+    assert contrast_ratio(theme["text"], theme["surface"]) >= 4.5
+
+
+def test_surface_is_solid_without_transparency_or_in_high_contrast():
+    assert build_theme(accent_appearance(MUSTARD, transparency=False))["surface_opacity"] == 1.0
+    assert build_theme(Appearance(high_contrast=True, transparency=True))["surface_opacity"] == 1.0
+
+
+def test_tokens_match_the_design_system_names():
+    colour_names = design_doc_token_names("Colour tokens")
+    assert len(colour_names) == 14  # guards against the doc table being read wrongly
+    every_mode = [
+        accent_appearance(MUSTARD),
+        Appearance(dark_mode=True),
+        Appearance(dark_mode=False),
+        Appearance(high_contrast=True),
+    ]
+    for appearance in every_mode:
+        assert set(build_theme(appearance)) == colour_names | {"mode", "surface_opacity"}
+    assert set(SIZES) == design_doc_token_names("Size and spacing tokens")
+    assert set(LABEL_COLORS) == set(LABEL_NAMES)
+
+
+# --- Style sheet ------------------------------------------------------------------------------
+
+
+def test_style_sheet_uses_the_theme_colours():
+    sheet = style_sheet(build_theme(Appearance(dark_mode=True)))
+    assert "color: #FFFFFF;" in sheet
+    assert "background: rgba(255,255,255,0.10);" in sheet  # dark search box
+    assert "QMenu" in sheet
+
+
+def test_style_sheet_is_accepted_by_qt(qtbot):
+    widget = QLineEdit()
+    qtbot.addWidget(widget)
+    widget.setStyleSheet(style_sheet(build_theme(accent_appearance(MUSTARD))))
+    widget.ensurePolished()
+    assert widget.palette().text().color().name().upper() == "#333333"  # search_text on accent

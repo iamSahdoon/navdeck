@@ -31,10 +31,17 @@ All sizes are in logical pixels at 100% Windows scaling; Qt scales them automati
 
 *Why darken the accent:* Windows itself uses a darker shade of the accent for Start and flyouts; darkening until contrast passes gives the same result with one simple rule.
 
+Details (decided 2026-12-09, C4):
+- **Darkening step:** each step keeps 95% of every colour channel (5% darker), so the hue stays the same; an accent that already passes is used as is.
+- **Accent on taskbar, but accent colour unknown:** use Dark or Light (by the dark-mode setting) rather than guess a colour.
+- **Fallback** is simply the Light result of the "nothing known" appearance; there is no separate fallback token set.
+- **High contrast, other tokens:** `hairline`, `hover_border`, `pressed_border`, `focus_border`, `warning_icon`, `danger_text` and `search_text` use WindowText; `search_bg` uses Window; `hover_overlay` and `pressed_overlay` are `transparent` (no see-through layers); `missing_opacity` stays 0.55. Until W3 reads Windows' real colours, Window/WindowText/GrayText are the default "High Contrast Black" values `#000000` / `#FFFFFF` / `#3FF23F`.
+
 ### Material
 - Windows acrylic behind the surface; surface opacity **0.94** (accent, dark) / **0.95** (light).
 - Solid (opacity 1.0, no acrylic) when Windows "Transparency effects" is off, acrylic is unavailable, or High Contrast is on.
 - *Why ~94%:* close to Windows 10 Start; text stays crisp over busy wallpapers.
+- `theme.build_theme()` returns this as the `surface_opacity` value (0.94 / 0.95, or 1.0 when Transparency is off or High Contrast is on); if acrylic itself fails, the panel draws solid anyway (decided 2026-12-09, C4).
 
 ## 3. Tokens
 

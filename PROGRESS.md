@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**C4 — Platform layer skeleton and theme** · Local (Windows) · Opus · branch `claude/c4-platform-theme`
+**C5 — The panel and the tile grid** · Local (Windows) · Opus · branch `claude/c5-panel-grid`
 
 ## Stages
 
@@ -18,8 +18,8 @@ All stages run **locally (Windows)**.
 | S0 | Setup and "Hello NavDeck" | Opus | Done — 2026-12-05 · branch `claude/s0-setup`, the repo's first PR [#1](https://github.com/iamSahdoon/navdeck/pull/1), merged (private repo https://github.com/iamSahdoon/navdeck) |
 | C1 | Data shapes and hotkey text | Sonnet | Done — 2026-12-09 · branch `claude/c1-models-hotkey`, PR [#2](https://github.com/iamSahdoon/navdeck/pull/2), merged |
 | C2 | Project store (saving, rules, sorting, search) | Sonnet | Done — 2026-12-09 · branch `claude/c2-project-store`, PR [#3](https://github.com/iamSahdoon/navdeck/pull/3), merged |
-| C3 | IDE choosing, launching and folder checks | Sonnet | Done — 2026-12-09 · branch `claude/c3-ide-launcher` (PR link is added to this row in C4) |
-| C4 | Platform layer skeleton and theme | Opus | Not started |
+| C3 | IDE choosing, launching and folder checks | Sonnet | Done — 2026-12-09 · branch `claude/c3-ide-launcher`, PR [#4](https://github.com/iamSahdoon/navdeck/pull/4), merged |
+| C4 | Platform layer skeleton and theme | Opus | Done — 2026-12-09 · branch `claude/c4-platform-theme` (PR link is added to this row in C5) |
 | C5 | The panel and the tile grid | Opus | Not started |
 | C6 | Managing projects in the panel | Sonnet | Not started |
 | C7 | Opening projects, IDE menus and missing folders | Sonnet | Not started |
@@ -63,6 +63,14 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-09 · C3 · A custom IDE that is the same program as a detected IDE is listed once (the detected one) · Browsing to `Code.exe` would otherwise show VS Code twice · ide_launcher.py
 - 2026-12-09 · C3 · `launch()` starts the program with stdin/stdout/stderr set to `DEVNULL` · The installed app has no console, and Windows can refuse to start a program that inherits streams that don't exist · ide_launcher.py
 - 2026-12-09 · C3 · `find_missing()` starts all folder checks at once and waits one shared 2 s (each folder still gets the full 2 s); the pool is shut down without waiting · Waiting for each folder in turn would take 2 s × the number of unreachable folders; a hung network folder must not block the panel · folder_check.py, architecture §6
+- 2026-12-09 · C4 · Windows stubs log "not implemented yet" and call the matching `unsupported.py` function, so the default answers live in one place (and "Open in File Explorer" already works through Qt until W2) · C4 said "return the unsupported default" · windows.py
+- 2026-12-09 · C4 · The accent is darkened in 5% steps (each colour channel × 0.95, rounded down), which keeps the hue · Design said only "step by step" · product_design_system §2
+- 2026-12-09 · C4 · Accent on taskbar with an unknown accent colour → Dark or Light by the dark-mode setting; "Fallback" is the Light result of the default `Appearance`, not a separate token set · Docs silent · product_design_system §2
+- 2026-12-09 · C4 · High Contrast: borders, lines, warning/danger and search text use WindowText, search box uses Window, overlays are `transparent`; until W3 reads Windows' real colours, the default "High Contrast Black" values are used (`#000000` / `#FFFFFF` / `#3FF23F`). W3 also checks the menu highlight in this mode · Design gave only surface, text and secondary text; the platform reports `high_contrast=False` until W3 anyway · product_design_system §2
+- 2026-12-09 · C4 · `build_theme()` returns the colour tokens plus `mode` and `surface_opacity`; size, typography and label-pill tokens are fixed constants in `theme.py` (`SIZES`, `TYPOGRAPHY`, `LABEL_COLORS`); motion tokens come with C8 · Colour depends on Windows, the rest never changes · product_design_system §2, theme.py
+- 2026-12-09 · C4 · Colour tokens keep the design doc's `rgba(…)` text exactly; Qt style sheets read it as written (checked) · Values match the doc one-to-one · theme.py
+- 2026-12-09 · C4 · `style_sheet()` holds only the shared basics (text colour and size, search box, menus); each later stage adds rules for its own widgets · Widget names don't exist yet · theme.py
+- 2026-12-09 · C4 · `FakePlatform` lives in `tests/conftest.py`; tests set attributes (`ides`, `appearance`, `hotkey_free`, `material_works`) and read what the app asked for (`hotkey`, `on_hotkey`, `start_with_windows`, `opened_folders`); `data_folder` is an empty `NavDeck` folder in pytest's temp folder · development_approach §8 described it in outline · conftest.py
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
