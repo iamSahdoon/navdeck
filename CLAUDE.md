@@ -34,7 +34,7 @@ If this file disagrees with a document above, the document wins and this file ge
 - Python 3.14, venv `.venv`, `pyproject.toml` (one file for deps + tool settings).
 - Runtime dependency: **PySide6 `>=6.12,<6.13` only.**
 - Dev: pytest, pytest-qt, Ruff, PyInstaller (`>=6.15,<7`). Installer: Inno Setup 6.
-- Standard library first: json, pathlib, os, dataclasses, uuid, datetime, subprocess, logging, concurrent.futures, urllib.request, winreg, ctypes.
+- Standard library first: json, pathlib, os, dataclasses, uuid, datetime, subprocess, logging, threading, urllib.request, winreg, ctypes.
 - Adding any dependency requires asking Sabique and recording it.
 
 ## 5. Architecture rules

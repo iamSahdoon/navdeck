@@ -1,21 +1,24 @@
 """The panel: NavDeck's one window, with the header, the search box and the project grid.
 
+It is a frameless window that stays on top, above the tray corner of the screen with the mouse.
+It slides in and out, and hides only on Esc, ×, the tray icon or the hotkey (R03).
+
 It shows the store's projects as tiles, filters them while you type, and shows an empty state
 or a "no results" message when there is nothing to show. Projects are added (+ button, empty
 state button, drag-and-drop), pinned, labelled and removed (with Undo) here: the panel asks the
 store, which saves at once, and then redraws the grid from the store.
 A click opens a project in an IDE (ide_launcher decides which one and starts it). Folders are
 checked every time the panel shows and again on click; a missing one is never opened.
-For now (stages C5-C7) it is a normal window; C8 makes it the frameless panel above the tray.
 Copy and look: design system §4, §9.
 """
 
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QIcon, QPainter, QPalette
+from PySide6.QtCore import QEasingCurve, QPoint, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QCursor, QGuiApplication, QIcon, QPainter, QPalette
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -32,8 +35,8 @@ from navdeck import platform_support as platform
 from navdeck.folder_check import FolderChecker, find_missing
 from navdeck.models import IdeInfo, Project
 from navdeck.project_store import ProjectStore
-from navdeck.theme import SIZES, style_sheet
-from navdeck.tile_grid import TileGrid, colored_icon, to_qcolor
+from navdeck.theme import MOTION, SIZES, SLIDE_DISTANCE, style_sheet
+from navdeck.tile_grid import IN, OUT, Glide, TileGrid, colored_icon, to_qcolor
 
 UNDO_MS = 5000  # how long the Undo bar stays (design system §3, `undo_bar`)
 MESSAGE_MS = 4000  # how long the message pop-up stays (design system §3, `message_popup`)
@@ -58,7 +61,7 @@ COPY = {
     "msg_drop_file": "Drop a folder, not a file",
     "msg_locate_duplicate": "That folder is already in NavDeck",
     "browse_filter": "Programs (*.exe)",
-    # Notifications: only logged until C8 adds the tray icon.
+    # Notifications: sent with the `notify` signal; the tray icon shows them.
     "n_opening": "Opening {name} in {ide}…",
     "n_saved_ide_missing": "{saved} was not found. Opening in {default} (default) instead.",
     "n_default_ide_missing": (
@@ -69,18 +72,55 @@ COPY = {
 }
 
 
+# One step "towards the taskbar" for each edge it can be on: (x, y).
+TOWARDS = {"bottom": (0, 1), "top": (0, -1), "left": (-1, 0), "right": (1, 0)}
+
+
+def taskbar_edge(screen: QRect, available: QRect) -> str:
+    """Which side of the screen the taskbar is on: the side the available area is cut on.
+
+    With no taskbar there (another monitor, or auto-hide) it counts as "bottom".
+    """
+    if available.top() > screen.top():
+        return "top"
+    if available.left() > screen.left():
+        return "left"
+    if available.right() < screen.right():
+        return "right"
+    return "bottom"
+
+
+def panel_position(screen: QRect, available: QRect, size: QSize) -> QPoint:
+    """Where the panel's top-left corner goes: the corner nearest the tray, 8 px from the
+    taskbar and the screen edge (R03). `available` is the screen without the taskbar."""
+    gap = SIZES["panel_gap_to_taskbar"]
+    edge = taskbar_edge(screen, available)
+    # The tray is at the right end of a top or bottom taskbar, at the bottom of a side one.
+    if edge == "left":
+        x = available.x() + gap
+    else:
+        x = available.x() + available.width() - gap - size.width()
+    if edge == "top":
+        y = available.y() + gap
+    else:
+        y = available.y() + available.height() - gap - size.height()
+    return QPoint(x, y)
+
+
 class MessagePopup(QWidget):
-    """The message pop-up (design §4.10): a one-line strip just above the panel for 4 s.
+    """The message pop-up (design §4.10): a one-line strip that slides out of the panel for 4 s,
+    above it (below it when the taskbar is at the top of the screen).
 
     It is a small window of its own, owned by the panel so it stays in front of it. It never
     takes the keyboard focus. A new message replaces the current one and starts the 4 s again.
     """
 
-    def __init__(self, panel: QWidget, theme: dict):
+    def __init__(self, panel: Panel, theme: dict):
         """Create the hidden strip for this panel."""
         flags = (
             Qt.WindowType.Tool  # a helper window of the panel: no taskbar button, stays in front
             | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
             | Qt.WindowType.WindowDoesNotAcceptFocus
         )
         super().__init__(panel, flags)
@@ -92,22 +132,57 @@ class MessagePopup(QWidget):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(SIZES["panel_padding"], 0, SIZES["panel_padding"], 0)
         layout.addWidget(self.label)
+        self.glide = Glide(self, lambda _value: self.place())  # 0 = tucked in, 1 = out
+        self.glide.finished.connect(self._glided)
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.setInterval(MESSAGE_MS)
-        self.timer.timeout.connect(self.hide)
+        self.timer.timeout.connect(self._slide_back)
 
     def show_message(self, text: str) -> None:
-        """Show `text` above the panel (replacing any message) and hide it after 4 s."""
+        """Slide `text` out of the panel (replacing any message) and take it back after 4 s."""
+        if not self.panel.is_open():
+            return  # the panel was hidden meanwhile: a strip on its own would make no sense
         self.label.setText(text)
         self.setAccessibleName(text)  # screen readers announce it
-        # Above the panel's top edge (its title bar, while it is still a normal window),
-        # lined up with its left edge. The motion and the "below" case come with C8.
-        top = self.panel.frameGeometry().top()
-        self.move(self.panel.geometry().left(), top - SIZES["message_gap"] - self.height())
+        self.place()
         self.show()
         self.raise_()
+        self._glide_to(1, OUT)
         self.timer.start()  # start() on a running timer starts the 4 s again
+
+    def place(self) -> None:
+        """Put the strip beside the panel; while sliding it is nearer the panel and fainter."""
+        panel = self.panel
+        gap = SIZES["message_gap"]
+        spot = panel.rest_position()
+        tucked = round((1 - self.glide.position) * SLIDE_DISTANCE)
+        if panel.edge() == "top":
+            y = spot.y() + panel.height() + gap - tucked
+        else:
+            y = spot.y() - gap - self.height() + tucked
+        self.move(spot.x(), y)
+        self.setWindowOpacity(self.glide.position)
+
+    def dismiss(self) -> None:
+        """Hide at once (the panel is hiding)."""
+        self.timer.stop()
+        self.glide.stop()
+        self.glide.position = 0.0
+        self.hide()
+
+    def _slide_back(self) -> None:
+        """The 4 s are over: slide back into the panel."""
+        self._glide_to(0, IN)
+
+    def _glide_to(self, target: float, curve: QEasingCurve.Type) -> None:
+        """Slide out (1) or back (0), or jump there when Windows' animations are off."""
+        self.glide.go(target, MOTION["message_popup"], curve, self.theme["animations"])
+
+    def _glided(self) -> None:
+        """A slide finished: once tucked in, hide the window."""
+        if self.glide.position == 0:
+            self.hide()
 
     def paintEvent(self, event) -> None:
         """Paint the panel's surface colour and a 1 px hairline border, like the panel."""
@@ -142,9 +217,21 @@ class Panel(QWidget):
 
         `detected_ides` is what platform.detect_ides() found; custom IDEs come from the store.
         """
-        super().__init__()
+        # Tool: no taskbar button. Frameless: no title bar. On top: stays over the IDEs.
+        flags = (
+            Qt.WindowType.Tool
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+        )
+        super().__init__(None, flags)
         self.store = store
         self.theme = theme
+        self.screen_of_panel = None  # the screen it opened on; None until show_panel()
+        self.home = QPoint()  # where it rests there
+        self.hiding = False  # sliding away right now
+        self.glide = Glide(self, lambda _value: self._place())  # 0 = away, 1 = shown
+        self.glide.finished.connect(self._glided)
+        QGuiApplication.instance().screenRemoved.connect(self._on_screen_removed)
         self.detected_ides = list(detected_ides or [])
         self.missing_ids: set[str] = set()  # projects whose folder wasn't there at last check
         self.checker = FolderChecker()
@@ -175,6 +262,8 @@ class Panel(QWidget):
         self.undo_timer.setSingleShot(True)
         self.undo_timer.setInterval(UNDO_MS)
         self.undo_timer.timeout.connect(self._end_undo)
+        self.undo_glide = Glide(self, self._undo_bar_step)  # 0 = hidden, 1 = fully up
+        self.undo_glide.finished.connect(self._undo_glided)
 
         # The padded content sits inside a 1 px margin, so the Undo bar below it can span the
         # whole panel without covering the panel's border. 1 + 9 keeps the 10 px padding.
@@ -227,7 +316,7 @@ class Panel(QWidget):
         self.add_button = self._header_button("add", COPY["btn_add_tooltip"])
         self.settings_button = self._header_button("settings", COPY["btn_settings_tooltip"])
         self.hide_button = self._header_button("dismiss", COPY["btn_hide_tooltip"])
-        self.hide_button.clicked.connect(self.close)  # just closes for now; C8 hides instead
+        self.hide_button.clicked.connect(self.hide_panel)
 
         header = QWidget()
         header.setFixedHeight(SIZES["header_height"])
@@ -336,21 +425,137 @@ class Panel(QWidget):
         self.grid.set_highlight(0 if projects and query else None)
         self._fit_height()
 
-    def _fit_height(self) -> None:
-        """Make the window exactly as tall as its content (the width is fixed at 420)."""
+    def _content_height(self) -> int:
+        """How tall the window must be for what it shows now."""
         layout = self.layout()
         layout.activate()  # apply the latest show/hide changes before measuring
         # Word-wrapped text needs more height when narrower, so ask for the height at our width.
         if layout.hasHeightForWidth():
-            height = layout.totalHeightForWidth(self.width())
+            return layout.totalHeightForWidth(self.width())
+        return layout.totalSizeHint().height()
+
+    def _fit_height(self) -> None:
+        """Make the window exactly as tall as its content (the width is fixed at 420).
+
+        On a very small screen the grid gets shorter (it scrolls) so the panel still fits.
+        """
+        self.grid.setFixedHeight(self.grid.full_height)
+        height = self._content_height()
+        if self.screen_of_panel is not None:
+            available = self.screen_of_panel.availableGeometry()
+            too_much = height - (available.height() - 2 * SIZES["panel_gap_to_taskbar"])
+            if too_much > 0 and not self.grid.isHidden():
+                shorter = max(SIZES["tile_height"], self.grid.full_height - too_much)
+                self.grid.setFixedHeight(shorter)
+                height = self._content_height()
+        self._place(height)
+
+    # --- Showing and hiding the window (R02, R03) -------------------------------------------
+
+    def is_open(self) -> bool:
+        """True while the panel is on screen and not on its way out."""
+        return self.isVisible() and not self.hiding
+
+    def show_panel(self) -> None:
+        """Open the panel by the tray corner of the screen with the mouse, or bring it forward."""
+        if not self.is_open():
+            self.hiding = False
+            self.search.clear()  # R03: every opening starts with an empty search
+            self.screen_of_panel = (
+                QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+            )
+            if self.isVisible():  # it was still sliding away: turn round
+                self._fit_height()
+            else:
+                self.glide.position = 0.0
+                self._fit_height()
+                self.show()  # showEvent sorts the grid again and checks the folders
+            self.search.setFocus()
+            self._glide_to(1, MOTION["panel_show"], OUT)
+        self.raise_()
+        self.activateWindow()
+
+    def hide_panel(self) -> None:
+        """Slide the panel away. NavDeck keeps running in the tray."""
+        if not self.is_open():
+            return
+        self.hiding = True
+        self.grid.flip_back(animate=False)
+        self.message.dismiss()
+        self._glide_to(0, MOTION["panel_hide"], IN)
+
+    def show_or_hide(self) -> None:
+        """A click on the tray icon: hide an open panel, otherwise open it (R02)."""
+        if self.is_open():
+            self.hide_panel()
         else:
-            height = layout.totalSizeHint().height()
-        self.setFixedHeight(height)
+            self.show_panel()
+
+    def toggle(self) -> None:
+        """The hotkey (W2): like a tray click, but a panel behind another window comes forward
+        instead of hiding (R04)."""
+        if self.is_open() and self.isActiveWindow():
+            self.hide_panel()
+        else:
+            self.show_panel()
+
+    def edge(self) -> str:
+        """The side of the panel's screen the taskbar is on."""
+        screen = self.screen_of_panel
+        if screen is None:
+            return "bottom"
+        return taskbar_edge(screen.geometry(), screen.availableGeometry())
+
+    def rest_position(self) -> QPoint:
+        """Where the panel sits when it isn't sliding."""
+        return self.pos() if self.screen_of_panel is None else self.home
+
+    def _glide_to(self, target: float, duration: int, curve: QEasingCurve.Type) -> None:
+        """Slide and fade in (1) or out (0), or jump there when Windows' animations are off."""
+        self.glide.go(target, duration, curve, self.theme["animations"])
+
+    def _place(self, height: int | None = None) -> None:
+        """Set the window's size and spot: its corner by the tray, moved towards the taskbar
+        and fainter while it is sliding. Called with a new height when the content changes."""
+        size = QSize(self.width(), self.height() if height is None else height)
+        screen = self.screen_of_panel
+        if screen is None:  # not opened with show_panel(): only the size matters
+            self.resize(size)
+            return
+        self.home = panel_position(screen.geometry(), screen.availableGeometry(), size)
+        away = (1 - self.glide.position) * SLIDE_DISTANCE
+        x, y = TOWARDS[self.edge()]
+        spot = self.home + QPoint(round(x * away), round(y * away))
+        self.setGeometry(QRect(spot, size))  # one call, so a growing panel doesn't flicker
+        self.setWindowOpacity(self.glide.position)
+        if self.message.isVisible():
+            self.message.place()
+
+    def _glided(self) -> None:
+        """A slide finished: after sliding away, really hide the window."""
+        if self.hiding and self.glide.position == 0:
+            self.hide()
+
+    def _on_screen_removed(self, screen) -> None:
+        """The panel's monitor was unplugged: carry on with the main one."""
+        if screen is self.screen_of_panel:
+            self.screen_of_panel = QGuiApplication.primaryScreen()
+            self._fit_height()
+
+    def closeEvent(self, event) -> None:
+        """Alt+F4 only hides the panel; NavDeck keeps running (quitting is in the tray menu)."""
+        if event.spontaneous():  # asked by the user or Windows, not by our own code
+            event.ignore()
+            self.hide_panel()
+        else:
+            super().closeEvent(event)
 
     # --- Adding projects (R05) ---------------------------------------------------------------
 
     def ask_for_folder(self) -> None:
         """Open Windows' folder picker and add the chosen folder (nothing if cancelled)."""
+        if QApplication.activeModalWidget() is not None:
+            return  # a picker is already open (the tray menu still works while one is up)
         folder = QFileDialog.getExistingDirectory(self)
         if folder:
             self.add_folders([folder])
@@ -429,6 +634,7 @@ class Panel(QWidget):
         )
         self.undo_label.setText(COPY["undo_text"].format(name=name))
         self.undo_bar.show()
+        self._glide_undo_bar(1, OUT)
         self.undo_timer.start()  # start() on a running timer starts the 5 s again
         self.refresh()
 
@@ -444,8 +650,22 @@ class Panel(QWidget):
         """Hide the Undo bar; the removal is final now."""
         self.undo_timer.stop()
         self.removed_project = None
-        self.undo_bar.hide()
+        self._glide_undo_bar(0, IN)
+
+    def _glide_undo_bar(self, target: float, curve: QEasingCurve.Type) -> None:
+        """Slide the Undo bar up (1) or down (0)."""
+        self.undo_glide.go(target, MOTION["undo_bar"], curve, self.theme["animations"])
+
+    def _undo_bar_step(self, shown: float) -> None:
+        """One frame of the slide: the bar grows from the bottom and the panel with it."""
+        self.undo_bar.setFixedHeight(round(SIZES["undo_bar_height"] * shown))
         self._fit_height()
+
+    def _undo_glided(self) -> None:
+        """The slide finished: once fully down, take the bar out."""
+        if self.undo_glide.position == 0:
+            self.undo_bar.hide()
+            self._fit_height()
 
     def _project(self, project_id: str) -> Project | None:
         """Return the store's project with this id, or None."""
@@ -592,14 +812,14 @@ class Panel(QWidget):
         self.search.setFocus()
 
     def keyPressEvent(self, event) -> None:
-        """Esc flips a tile back, then clears the search, then closes the panel (R21)."""
+        """Esc flips a tile back, then clears the search, then hides the panel (R21)."""
         if event.key() == Qt.Key.Key_Escape:
             if self.grid.flipped_tile is not None:
                 self.grid.flip_back()
             elif self.search.text():
                 self._clear_search()
             else:
-                self.close()  # C8 changes this to hiding the panel
+                self.hide_panel()
         else:
             super().keyPressEvent(event)
 
@@ -613,13 +833,13 @@ class Panel(QWidget):
     def hideEvent(self, event) -> None:
         """The message pop-up goes away with the panel (design §4.10); tiles flip back."""
         self.grid.flip_back(animate=False)
-        self.message.hide()
+        self.message.dismiss()
         super().hideEvent(event)
 
     def paintEvent(self, event) -> None:
         """Paint the surface colour and the 1 px hairline border around the panel."""
         painter = QPainter(self)
-        # Solid for now; C8/W3 draw it at theme["surface_opacity"] over Windows' acrylic.
+        # Solid for now; W3 draws it at theme["surface_opacity"] over Windows' acrylic.
         painter.fillRect(self.rect(), to_qcolor(self.theme["surface"]))
         painter.setPen(to_qcolor(self.theme["hairline"]))
         painter.drawRect(self.rect().adjusted(0, 0, -1, -1))  # stays inside the window

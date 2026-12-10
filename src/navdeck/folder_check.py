@@ -4,8 +4,10 @@ find_missing() is plain Python. FolderChecker is the small Qt helper that runs i
 and announces the result with a signal (docs/architecture.md §6).
 """
 
+import contextlib
 import logging
-from concurrent.futures import ThreadPoolExecutor, wait
+import threading
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
@@ -27,21 +29,24 @@ def _is_dir(path: str) -> bool:
 
 def find_missing(paths_by_id: dict[str, str], timeout: float = CHECK_TIMEOUT) -> set[str]:
     """Return the ids whose folder is missing, unreadable or slower than `timeout` seconds."""
-    if not paths_by_id:
-        return set()
+    found: dict[str, bool] = {}
+
+    def check_one(project_id: str, path: str) -> None:
+        found[project_id] = _is_dir(path)
 
     # One thread per folder, so every folder starts at once and gets the full timeout.
-    executor = ThreadPoolExecutor(max_workers=len(paths_by_id))
-    futures = {
-        executor.submit(_is_dir, path): project_id for project_id, path in paths_by_id.items()
-    }
-    done, not_done = wait(futures, timeout=timeout)
-    # wait=False: a network folder that never answers must not hold us up. Its thread just ends
-    # whenever Windows finally replies.
-    executor.shutdown(wait=False)
+    # "daemon": a network folder that never answers must not hold us up, not even when NavDeck
+    # quits (a ThreadPoolExecutor would keep the program running until Windows replied).
+    threads = [
+        threading.Thread(target=check_one, args=item, daemon=True) for item in paths_by_id.items()
+    ]
+    for thread in threads:
+        thread.start()
+    deadline = time.monotonic() + timeout
+    for thread in threads:
+        thread.join(max(0, deadline - time.monotonic()))
 
-    missing = {futures[future] for future in not_done}
-    missing |= {futures[future] for future in done if not future.result()}
+    missing = {project_id for project_id in paths_by_id if not found.get(project_id, False)}
     if missing:
         log.info("%d project folder(s) not found", len(missing))
     return missing
@@ -59,7 +64,10 @@ class _CheckJob(QRunnable):
 
     def run(self) -> None:
         """Run the check on a pool thread and hand the result to the checker (no widgets here)."""
-        self.checker._done.emit(self.number, find_missing(self.paths_by_id))
+        missing = find_missing(self.paths_by_id)
+        # RuntimeError: NavDeck quit while we were checking, so there is nobody to tell.
+        with contextlib.suppress(RuntimeError):
+            self.checker._done.emit(self.number, missing)
 
 
 class FolderChecker(QObject):

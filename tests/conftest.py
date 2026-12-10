@@ -96,3 +96,9 @@ def data_folder(tmp_path: Path) -> Path:
     folder = tmp_path / "NavDeck"
     folder.mkdir()
     return folder
+
+
+@pytest.fixture
+def still(fake_platform):
+    """Windows' "Show animations" off: nothing slides or fades, tiles flip at once."""
+    fake_platform.appearance.animations = False

@@ -96,6 +96,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - **On show:** Project screen (unless opened via *Settings*), search box focused and cleared.
 - **Header:** title "NavDeck", + (Add project), gear (Settings), × (Hide).
 - **Animation:** slides ~12 px from the taskbar direction and fades in over ~0.2 s (ease-out); hides in ~0.15 s. No animation when Windows "Show animations" is off. Input is never blocked during an animation.
+- Details (decided 2026-12-11, C8): Alt+F4 hides the panel like ×; only *Quit NavDeck* exits. On a screen too small for the panel, the grid gets shorter and scrolls (never less than one row). Choosing *Settings* in the tray menu only opens the panel until the Settings screen exists (C9).
 
 **Acceptance criteria**
 - Given a bottom taskbar on a 1920×1080 screen at 100%, when the panel opens, then its bottom-right corner is 8 px above the taskbar and 8 px from the right edge, and it is 420 px wide.

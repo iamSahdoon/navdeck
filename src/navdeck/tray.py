@@ -1,0 +1,64 @@
+"""The tray icon: NavDeck's icon by the clock, its menu and its notifications (R02, R23).
+
+It decides nothing: it announces what the user chose with signals, and app.py connects them.
+Copy: design system §9.
+"""
+
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QMenu, QSystemTrayIcon
+
+from navdeck.theme import style_sheet
+from navdeck.tile_grid import ICONS_FOLDER
+
+ASSETS_FOLDER = ICONS_FOLDER.parent
+# The white glyph, for Windows' normal dark taskbar. W3 picks tray-dark.svg on a light one.
+TRAY_ICON = ASSETS_FOLDER / "tray-light.svg"
+APP_ICON = ASSETS_FOLDER / "navdeck.ico"
+
+COPY = {
+    "tray_open": "Open NavDeck",
+    "tray_add": "Add project…",
+    "tray_settings": "Settings",
+    "tray_quit": "Quit NavDeck",
+    "tray_tooltip": "NavDeck — {hotkey}",
+    "title": "NavDeck",  # the title of every notification
+    "n_data_broken": (
+        "Your NavDeck data couldn't be read, so NavDeck started fresh. "
+        "The old file was kept in the NavDeck data folder."
+    ),
+}
+
+
+class Tray(QSystemTrayIcon):
+    """NavDeck's tray icon with its right-click menu."""
+
+    clicked = Signal()  # left-click on the icon: show or hide the panel
+    open_requested = Signal()
+    add_requested = Signal()
+    settings_requested = Signal()
+    quit_requested = Signal()
+
+    def __init__(self, theme: dict, hotkey: str):
+        """Build the icon, tooltip and menu. Call show() to put it in the tray."""
+        super().__init__(QIcon(str(TRAY_ICON)))
+        self.setToolTip(COPY["tray_tooltip"].format(hotkey=hotkey))
+        self.menu = QMenu()
+        self.menu.setObjectName("trayMenu")
+        self.menu.setStyleSheet(style_sheet(theme))
+        self.menu.addAction(COPY["tray_open"], self.open_requested.emit)
+        self.menu.addAction(COPY["tray_add"], self.add_requested.emit)
+        self.menu.addAction(COPY["tray_settings"], self.settings_requested.emit)
+        self.menu.addSeparator()
+        self.menu.addAction(COPY["tray_quit"], self.quit_requested.emit)
+        self.setContextMenu(self.menu)  # Windows shows it on right-click
+        self.activated.connect(self._on_activated)
+
+    def notify(self, text: str) -> None:
+        """Show a Windows notification titled "NavDeck"."""
+        self.showMessage(COPY["title"], text, QIcon(str(APP_ICON)))
+
+    def _on_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
+        """Pass on a left-click. (The right-click menu is handled by Qt itself.)"""
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self.clicked.emit()

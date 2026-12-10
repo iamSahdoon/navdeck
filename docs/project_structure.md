@@ -62,6 +62,7 @@ navdeck/                              ← repository root (folder on your PC, pr
 │   ├── test_update_check.py          ← version comparison, offline = silent
 │   ├── test_platform_contract.py     ← windows.py and unsupported.py define every contract function
 │   ├── test_panel.py                 ← offscreen: tiles appear, search filters, keys, Esc order, Undo bar
+│   ├── test_tray_panel.py            ← offscreen: panel position and motion, tray menu, single copy, menu spacing
 │   ├── test_first_launch.py          ← offscreen: IDE picker → empty state
 │   └── test_settings.py              ← offscreen: settings changes saved, reset keeps projects
 ├── assets/

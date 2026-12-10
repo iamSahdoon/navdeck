@@ -76,8 +76,7 @@ def make_panel(qtbot, fake_platform, data_folder, names: list[str], ides=None, m
     panel = Panel(store, build_theme(fake_platform.get_appearance()), ides)
     qtbot.addWidget(panel)  # pytest-qt closes and cleans up the window after the test
     with qtbot.waitActive(panel):  # focus only moves inside the active window
-        panel.show()
-        panel.activateWindow()
+        panel.show_panel()
     return panel
 
 
@@ -202,7 +201,7 @@ def test_clicking_a_tile_asks_to_open_it(qtbot, fake_platform, data_folder):
     assert signal.args == [tile.project.id]
 
 
-def test_esc_clears_the_search_then_closes(qtbot, fake_platform, data_folder):
+def test_esc_clears_the_search_then_closes(qtbot, fake_platform, data_folder, still):
     # R21: given search text "pe", Esc clears it and the panel stays; a second Esc hides it.
     panel = make_panel(qtbot, fake_platform, data_folder, SIX)
     qtbot.keyClicks(panel.search, "pe")
@@ -387,7 +386,7 @@ def test_dropping_only_a_file_adds_nothing(qtbot, fake_platform, data_folder):
     assert panel.message.label.text() == "Drop a folder, not a file"
 
 
-def test_message_pop_up_sits_above_the_panel_and_hides(qtbot, fake_platform, data_folder):
+def test_message_pop_up_sits_above_the_panel_and_hides(qtbot, fake_platform, data_folder, still):
     panel = make_panel(qtbot, fake_platform, data_folder, SIX)
     panel.message.timer.setInterval(20)  # instead of 4 s
     panel.message.show_message("echo is already in NavDeck")
@@ -403,7 +402,7 @@ def test_message_pop_up_hides_with_the_panel(qtbot, fake_platform, data_folder):
     assert not panel.message.isVisible()
 
 
-def test_remove_then_undo_restores_everything(qtbot, fake_platform, data_folder):
+def test_remove_then_undo_restores_everything(qtbot, fake_platform, data_folder, still):
     panel = make_panel(qtbot, fake_platform, data_folder, SIX)
     echo = next(p for p in panel.store.projects if p.name == "echo")
     panel.store.set_label(echo.id, LABEL_LIVE)
@@ -548,7 +547,7 @@ def test_every_change_survives_a_restart(qtbot, fake_platform, data_folder):
     assert saved_bravo.label == LABEL_COMPLETED
 
 
-def test_panel_height_follows_removal_and_the_undo_bar(qtbot, fake_platform, data_folder):
+def test_panel_height_follows_removal_and_the_undo_bar(qtbot, fake_platform, data_folder, still):
     panel = make_panel(qtbot, fake_platform, data_folder, SIX + ["golf"])  # 3 rows
     three_rows = panel.height()
     panel.remove_project(panel.grid.tiles[6].project.id)  # 2 rows + the Undo bar
@@ -559,12 +558,6 @@ def test_panel_height_follows_removal_and_the_undo_bar(qtbot, fake_platform, dat
 
 
 # --- C7: opening projects, the IDE menus and missing folders ------------------------------------
-
-
-@pytest.fixture
-def still(fake_platform):
-    """Windows' "Show animations" off: tiles flip at once."""
-    fake_platform.appearance.animations = False
 
 
 def tile_of(panel: Panel, name: str):

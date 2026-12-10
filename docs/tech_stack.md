@@ -70,7 +70,7 @@ pip install -e ".[dev]"         # NavDeck in editable mode + dev tools
 | `datetime` | Dates and times. | Added date, broken-file names. |
 | `subprocess` | Starts other programs. Like Node's `child_process.spawn`. | Launching IDEs. |
 | `logging` + `logging.handlers` | Writes log messages to a file. Like a saved `console.log`. | `navdeck.log` (rotating, ~1 MB). |
-| `concurrent.futures` | Runs small jobs in background threads. | Folder-exists checks with a 2 s limit. |
+| `threading` | Runs small jobs in background threads. | Folder-exists checks with a 2 s limit. |
 | `urllib.request` | Makes HTTP requests. Like `fetch`. | Daily update check (no extra library needed). |
 | `winreg` *(Windows only)* | Reads the Windows registry (a built-in settings database). | Installed-programs list, accent-on-taskbar, light/dark, Transparency, startup entry. Used **only** in `platform_support/windows.py`. |
 | `ctypes` *(used on Windows only)* | Lets Python call functions inside Windows' own DLLs. | Global hotkey (`RegisterHotKey`), acrylic, square corners, High Contrast check. Used **only** in `platform_support/windows.py`. |
