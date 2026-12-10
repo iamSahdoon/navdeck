@@ -1,9 +1,14 @@
-"""Offscreen tests for the panel and the tile grid: tiles, search, empty states, keys (C5)."""
+"""Offscreen tests for the panel and the tile grid: tiles, search, empty states, keys (C5);
+adding, removing with Undo, pinning, labels and the right-click menu (C6)."""
+
+import json
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
+from PySide6.QtGui import QContextMenuEvent, QDropEvent
+from PySide6.QtWidgets import QFileDialog, QLabel, QMenu
 
-from navdeck.models import LABEL_LIVE
+from navdeck.models import LABEL_COMPLETED, LABEL_IN_PROGRESS, LABEL_LIVE
 from navdeck.panel import Panel
 from navdeck.project_store import ProjectStore
 from navdeck.theme import SIZES, build_theme
@@ -225,3 +230,276 @@ def test_accessible_name_lists_label_and_pin(qtbot, fake_platform, data_folder):
 def test_colour_tokens_become_qcolors(qtbot, token, rgba):
     color = to_qcolor(token)
     assert (color.red(), color.green(), color.blue(), color.alpha()) == rgba
+
+
+# --- C6: adding, removing with Undo, pinning, labels, right-click menu ---------------------------
+
+
+def saved_names(data_folder) -> list[str]:
+    """The project names in the saved navdeck.json, as a fresh start would read them."""
+    data = json.loads((data_folder / "navdeck.json").read_text(encoding="utf-8"))
+    return sorted(project["name"] for project in data["projects"])
+
+
+def make_folder(data_folder, name: str) -> str:
+    """Create a real folder for a test project and return its path."""
+    folder = data_folder / "real" / name
+    folder.mkdir(parents=True)
+    return str(folder)
+
+
+def drop(panel, paths: list[str]) -> None:
+    """Drop these paths on the panel, as File Explorer would."""
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(path) for path in paths])
+    event = QDropEvent(
+        QPointF(20, 20),
+        Qt.DropAction.CopyAction,
+        mime,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    panel.dropEvent(event)
+
+
+def menu_action(menu: QMenu, text: str):
+    """Return the menu item with this text, also looking inside submenus."""
+    for action in menu.actions():
+        if action.text() == text:
+            return action
+        if action.menu() is not None:
+            found = menu_action(action.menu(), text)
+            if found is not None:
+                return found
+    return None
+
+
+def test_plus_button_adds_the_chosen_folder(qtbot, fake_platform, data_folder, monkeypatch):
+    panel = make_panel(qtbot, fake_platform, data_folder, [])
+    folder = make_folder(data_folder, "pearl-pdf")
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda parent: folder)
+    qtbot.mouseClick(panel.add_button, Qt.MouseButton.LeftButton)
+    assert shown_names(panel) == ["pearl-pdf"]
+    assert panel.grid.isVisible()
+    assert not panel.empty_state.isVisible()
+    assert saved_names(data_folder) == ["pearl-pdf"]
+
+
+def test_empty_state_button_also_adds(qtbot, fake_platform, data_folder, monkeypatch):
+    panel = make_panel(qtbot, fake_platform, data_folder, [])
+    folder = make_folder(data_folder, "my project")
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda parent: folder)
+    qtbot.mouseClick(panel.empty_button, Qt.MouseButton.LeftButton)
+    assert shown_names(panel) == ["my project"]
+
+
+def test_cancelling_the_folder_picker_adds_nothing(qtbot, fake_platform, data_folder, monkeypatch):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda parent: "")
+    qtbot.mouseClick(panel.add_button, Qt.MouseButton.LeftButton)
+    assert len(panel.grid.tiles) == 6
+
+
+def test_duplicate_is_rejected_highlighted_and_announced(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    qtbot.keyClicks(panel.search, "zzz")  # the duplicate is hidden by the search at first
+    echo = next(p for p in panel.store.projects if p.name == "echo")
+    panel.add_folders([echo.path.upper()])  # same folder, other capitals
+    assert len(panel.store.projects) == 6
+    assert panel.search.text() == ""
+    assert panel.grid.highlighted == panel.grid.index_of(echo.id)
+    assert panel.message.isVisible()
+    assert panel.message.label.text() == "echo is already in NavDeck"
+
+
+def test_dropping_folders_adds_them_and_a_file_shows_a_message(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, [])
+    first = make_folder(data_folder, "café 项目")
+    second = make_folder(data_folder, "second one")
+    a_file = data_folder / "notes.txt"
+    a_file.write_text("not a folder", encoding="utf-8")
+    drop(panel, [first, second, str(a_file)])
+    assert shown_names(panel) == ["café 项目", "second one"]
+    assert panel.message.label.text() == "Drop a folder, not a file"
+    assert saved_names(data_folder) == ["café 项目", "second one"]
+
+
+def test_dropping_only_a_file_adds_nothing(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, [])
+    a_file = data_folder / "notes.txt"
+    a_file.write_text("not a folder", encoding="utf-8")
+    drop(panel, [str(a_file)])
+    assert panel.store.projects == []
+    assert panel.empty_state.isVisible()
+    assert panel.message.label.text() == "Drop a folder, not a file"
+
+
+def test_message_pop_up_sits_above_the_panel_and_hides(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    panel.message.timer.setInterval(20)  # instead of 4 s
+    panel.message.show_message("echo is already in NavDeck")
+    assert panel.message.width() == SIZES["panel_width"]
+    assert panel.message.geometry().bottom() < panel.frameGeometry().top()
+    qtbot.waitUntil(lambda: not panel.message.isVisible())
+
+
+def test_message_pop_up_hides_with_the_panel(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    panel.message.show_message("Drop a folder, not a file")
+    panel.close()
+    assert not panel.message.isVisible()
+
+
+def test_remove_then_undo_restores_everything(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    echo = next(p for p in panel.store.projects if p.name == "echo")
+    panel.store.set_label(echo.id, LABEL_LIVE)
+    panel.store.set_pinned(echo.id, True)
+    panel.store.set_saved_ide(echo.id, "c:\\fake\\code.exe")
+    before = (echo.id, echo.name, echo.path, echo.pinned, echo.label, echo.saved_ide)
+    before += (echo.added_at,)
+    panel.refresh()
+    panel.remove_project(echo.id)
+    assert "echo" not in shown_names(panel)
+    assert "echo" not in saved_names(data_folder)
+    assert panel.undo_bar.isVisible()
+    assert panel.undo_label.text() == "echo removed"
+    panel.undo_remove()
+    restored = panel.grid.tiles[0].project  # pinned, so first again
+    after = (restored.id, restored.name, restored.path, restored.pinned, restored.label)
+    after += (restored.saved_ide, restored.added_at)
+    assert after == before
+    assert not panel.undo_bar.isVisible()
+    assert "echo" in saved_names(data_folder)
+
+
+def test_removal_is_final_after_five_seconds(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    assert panel.undo_timer.interval() == 5000
+    panel.undo_timer.setInterval(20)  # instead of 5 s
+    panel.remove_project(panel.grid.tiles[0].project.id)
+    qtbot.waitUntil(lambda: not panel.undo_bar.isVisible())
+    assert panel.removed_project is None
+    panel.undo_remove()  # Undo after the bar is gone does nothing
+    assert len(panel.store.projects) == 5
+
+
+def test_only_the_latest_removal_can_be_undone(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    alpha, bravo = panel.grid.tiles[0].project, panel.grid.tiles[1].project
+    panel.remove_project(alpha.id)
+    panel.remove_project(bravo.id)
+    assert panel.undo_label.text() == "bravo removed"
+    panel.undo_remove()
+    assert shown_names(panel) == ["bravo", "charlie", "delta", "echo", "foxtrot"]
+
+
+def test_removing_the_last_project_shows_the_empty_state_with_undo(
+    qtbot, fake_platform, data_folder
+):
+    panel = make_panel(qtbot, fake_platform, data_folder, ["only-one"])
+    panel.remove_project(panel.grid.tiles[0].project.id)
+    assert panel.empty_state.isVisible()
+    assert panel.undo_bar.isVisible()
+    panel.undo_remove()
+    assert shown_names(panel) == ["only-one"]
+
+
+def test_long_name_is_cut_in_the_undo_bar(qtbot, fake_platform, data_folder):
+    long_name = "a very long project folder name that never seems to end at all, really"
+    panel = make_panel(qtbot, fake_platform, data_folder, [long_name])
+    panel.remove_project(panel.grid.tiles[0].project.id)
+    assert panel.undo_label.text().endswith("… removed")
+
+
+def test_clicking_the_hover_pin_pins_and_moves_the_tile_first(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    tile = panel.grid.tiles[5]  # foxtrot
+    assert not tile.pin_icon.isVisible()
+    tile.enterEvent(None)  # the mouse is over the tile: the pin shows
+    assert tile.pin_icon.isVisible()
+    pin_centre = tile.pin_icon.geometry().center()
+    with qtbot.assertNotEmitted(panel.open_requested):
+        qtbot.mouseClick(tile, Qt.MouseButton.LeftButton, pos=pin_centre)
+    first = panel.grid.tiles[0]
+    assert first.project.name == "foxtrot"
+    assert first.project.pinned
+    assert first.pin_icon.isVisible()  # a pinned tile always shows its pin
+
+
+def test_menu_pins_and_unpins(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    delta = panel.grid.tiles[3].project
+    menu_action(panel.grid.build_menu(delta), "Pin").trigger()
+    assert shown_names(panel)[0] == "delta"
+    menu = panel.grid.build_menu(delta)
+    assert menu_action(menu, "Pin") is None
+    menu_action(menu, "Unpin").trigger()
+    assert shown_names(panel) == ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot"]
+
+
+def test_menu_sets_labels_and_ticks_the_current_one(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, ["pearl-pdf"])
+    project = panel.store.projects[0]
+    for text, label in [("Live", LABEL_LIVE), ("In Progress", LABEL_IN_PROGRESS)]:
+        menu_action(panel.grid.build_menu(project), text).trigger()
+        assert project.label == label
+    menu_action(panel.grid.build_menu(project), "Completed").trigger()
+    pill_texts = [label.text() for label in panel.grid.tiles[0].findChildren(QLabel)]
+    assert "Completed" in pill_texts
+    menu = panel.grid.build_menu(project)
+    assert not menu_action(menu, "Completed").icon().isNull()  # ticked
+    assert menu_action(menu, "Live").icon().isNull()
+    menu_action(menu, "No label").trigger()
+    assert project.label is None
+    pill_texts = [label.text() for label in panel.grid.tiles[0].findChildren(QLabel)]
+    assert "Completed" not in pill_texts
+    assert not menu_action(panel.grid.build_menu(project), "No label").icon().isNull()
+
+
+def test_menu_remove_removes_with_undo(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    alpha = panel.grid.tiles[0].project
+    menu_action(panel.grid.build_menu(alpha), "Remove from NavDeck").trigger()
+    assert "alpha" not in shown_names(panel)
+    assert panel.undo_label.text() == "alpha removed"
+
+
+def test_menu_key_opens_the_menu_for_the_highlighted_tile(
+    qtbot, fake_platform, data_folder, monkeypatch
+):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    shown = []  # the menu itself would wait for a click, so only record what was asked for
+    monkeypatch.setattr(panel.grid, "show_menu", lambda project_id, at: shown.append(project_id))
+    qtbot.keyClick(panel.search, Qt.Key.Key_Down)
+    qtbot.keyClick(panel.grid, Qt.Key.Key_Right)
+    # What Windows sends for the Menu key or Shift+F10.
+    panel.grid.contextMenuEvent(
+        QContextMenuEvent(QContextMenuEvent.Reason.Keyboard, QPoint(), QPoint())
+    )
+    assert shown == [panel.grid.tiles[1].project.id]
+
+
+def test_every_change_survives_a_restart(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    alpha, bravo = panel.grid.tiles[0].project, panel.grid.tiles[1].project
+    panel.grid.pin_toggled.emit(bravo.id)
+    panel.grid.label_chosen.emit(bravo.id, LABEL_COMPLETED)
+    panel.remove_project(alpha.id)
+    restarted = ProjectStore(data_folder)
+    restarted.load()
+    names = [project.name for project in restarted.sorted_projects(set())]
+    assert names == ["bravo", "charlie", "delta", "echo", "foxtrot"]
+    saved_bravo = next(p for p in restarted.projects if p.name == "bravo")
+    assert saved_bravo.pinned
+    assert saved_bravo.label == LABEL_COMPLETED
+
+
+def test_panel_height_follows_removal_and_the_undo_bar(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX + ["golf"])  # 3 rows
+    three_rows = panel.height()
+    panel.remove_project(panel.grid.tiles[6].project.id)  # 2 rows + the Undo bar
+    expected = three_rows - SIZES["tile_height"] + SIZES["undo_bar_height"]
+    assert panel.height() == expected
+    panel._end_undo()
+    assert panel.height() == three_rows - SIZES["tile_height"]

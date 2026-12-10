@@ -10,6 +10,7 @@ from navdeck.models import LABEL_COMPLETED, LABEL_IN_PROGRESS, LABEL_LIVE, Appea
 MIN_CONTRAST = 4.5  # the smallest text contrast allowed anywhere (R28)
 WHITE = "#FFFFFF"
 DARKEN_STEP = 0.95  # each darkening step keeps 95% of every colour channel (5% darker)
+UNDO_BAR_DARKEN = 0.90  # the Undo bar is the surface darkened 10% (design system §4.4)
 
 # The surface modes (design system §2). The "fallback" for other systems is the light mode.
 MODE_ACCENT = "accent"
@@ -64,6 +65,7 @@ _LIGHT_TOKENS = {
     "focus_border": "#1A1A1A",
     "search_bg": "#FFFFFF",
     "search_text": "#555555",
+    "undo_bar_bg": "#E6E6E6",
     "warning_icon": "#9A6400",
     "danger_text": "#B42318",
     "missing_opacity": 0.55,
@@ -88,6 +90,7 @@ _HIGH_CONTRAST_TOKENS = {
     "focus_border": _HC_WINDOW_TEXT,
     "search_bg": _HC_WINDOW,
     "search_text": _HC_WINDOW_TEXT,
+    "undo_bar_bg": _HC_WINDOW,  # solid system colour; the bar keeps its text readable
     "warning_icon": _HC_WINDOW_TEXT,
     "danger_text": _HC_WINDOW_TEXT,
     "missing_opacity": 0.55,
@@ -173,6 +176,12 @@ def contrast_ratio(a: str, b: str) -> float:
     return (lighter + 0.05) / (darker + 0.05)
 
 
+def darken(color: str, factor: float) -> str:
+    """Return "#rrggbb" with every colour channel multiplied by `factor` (0.9 = 10% darker)."""
+    red, green, blue = _to_rgb(color)
+    return _to_hex((int(red * factor), int(green * factor), int(blue * factor)))
+
+
 def darken_until_readable(accent: str) -> str:
     """Darken the accent step by step until white text on it reaches 4.5:1; return "#RRGGBB".
 
@@ -219,6 +228,9 @@ def build_theme(appearance: Appearance) -> dict:
         theme = dict(_LIGHT_TOKENS)
     else:
         theme = dict(_HIGH_CONTRAST_TOKENS)
+
+    if mode in (MODE_ACCENT, MODE_DARK):
+        theme["undo_bar_bg"] = darken(theme["surface"], UNDO_BAR_DARKEN)
 
     theme["mode"] = mode
     if mode == MODE_HIGH_CONTRAST or not appearance.transparency:
@@ -337,8 +349,17 @@ QMenu {{
     color: {theme["text"]};
     border: {hairline};
 }}
+QMenu::item {{
+    padding: 6px 24px 6px 8px;
+}}
 QMenu::item:selected {{
     background: {theme["hover_overlay"]};
+}}
+QMenu::item:pressed {{
+    background: {theme["pressed_overlay"]};
+}}
+#undoBar {{
+    background: {theme["undo_bar_bg"]};
 }}
 QMenu::separator {{
     height: {SIZES["hairline_width"]}px;

@@ -30,7 +30,7 @@ You don't need to read everything before starting. Read this page, skim `require
 2. Claude Code reads the rules and the stage, checks the docs for gaps, and **asks you** anything that's your call. It guides you through every step with exact commands and what you should see, and in the early stages it **waits** for you after each task with a clickable "Did you do it?" question before continuing. It also checks your understanding of new concepts with "Does this make sense?".
 3. It explains the plan, builds it on a new branch, explains new Python ideas as they appear, and runs the tests.
 4. It updates `PROGRESS.md` and writes a chapter in `LEARNING.md`.
-5. It opens a **pull request (PR)** and ends with three steps for you: **A. Test it**, **B. Review and merge**, **C. Next session** (with the exact prompt).
+5. It opens a **pull request (PR)** and ends with three parts for you: **A. Review and merge**, **B. Try it yourself (after merging)** — optional steps to run the new stage and see it work, with what you should see at each step — and **C. Next session** (with the exact prompt).
 
 ## Where sessions run
 
@@ -89,7 +89,7 @@ Claude Code asks you whenever something is your call or unclear — sometimes wi
    ```
 3. Open the **Claude Code desktop app** → start a **new session** → choose **Local** (not cloud) → choose your `navdeck` folder.
 4. Pick the model the stage recommends (Opus or Sonnet).
-5. Paste the **stage prompt** from part B of the previous session's final message.
+5. Paste the **stage prompt** from part C of the previous session's final message.
    *(Terminal alternative for steps 3–4: in PowerShell in the folder, run `claude`, then `/model`.)*
 6. When it finishes: **review and merge** the PR (part A of the session's last message).
 

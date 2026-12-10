@@ -131,6 +131,8 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - **Duplicates** (same path, compared case-insensitively after normalising) are not added; the existing tile is highlighted briefly and the message pop-up shows "pearl-pdf is already in NavDeck" (using the existing project's name).
 - Dropping **files** (not folders): ignored, and the message pop-up shows "Drop a folder, not a file". If a drop contains folders and files, the folders are added and the message is shown.
 
+- Details (decided 2026-12-10, C6): adding clears the search box, so the new or existing tile is surely in the grid; a new tile is scrolled into view; the duplicate's tile gets the keyboard highlight (and is scrolled to) for the 4 s the message shows, unless the user starts using the keyboard. In a drop with several kinds of items, the message pop-up shows "Drop a folder, not a file" if anything was not a folder (it replaces the duplicate message), otherwise the last duplicate's message. Anything that isn't a local folder (a file, a web link) counts as "not a folder".
+
 **Acceptance criteria**
 - Given an empty list, when the user adds `D:\Code\pearl-pdf`, then a tile named "pearl-pdf" appears and `navdeck.json` contains it.
 - Given "pearl-pdf" exists, when the user adds the same folder again, then no new tile appears and the message is shown.
