@@ -1,26 +1,79 @@
 """Offscreen tests for the panel and the tile grid: tiles, search, empty states, keys (C5);
-adding, removing with Undo, pinning, labels and the right-click menu (C6)."""
+adding, removing with Undo, pinning, labels and the right-click menu (C6);
+opening projects, the IDE menus and missing folders (C7).
+
+No test starts a real IDE: `launcher` replaces ide_launcher.launch for every test, and the
+fake IDEs are empty files.
+"""
 
 import json
+import shutil
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
 from PySide6.QtGui import QContextMenuEvent, QDropEvent
 from PySide6.QtWidgets import QFileDialog, QLabel, QMenu
 
-from navdeck.models import LABEL_COMPLETED, LABEL_IN_PROGRESS, LABEL_LIVE
+from navdeck import ide_launcher
+from navdeck import platform_support as platform
+from navdeck.models import LABEL_COMPLETED, LABEL_IN_PROGRESS, LABEL_LIVE, IdeInfo, make_ide_id
 from navdeck.panel import Panel
 from navdeck.project_store import ProjectStore
 from navdeck.theme import SIZES, build_theme
 from navdeck.tile_grid import accessible_name, to_qcolor
 
 
-def make_panel(qtbot, fake_platform, data_folder, names: list[str]) -> Panel:
-    """Build a shown panel whose store holds one project per name."""
+class FakeLauncher:
+    """Stands in for ide_launcher.launch: records what would have been started."""
+
+    def __init__(self):
+        self.calls: list[tuple[str, str]] = []  # (IDE name, folder)
+        self.works = True  # False = act as if the IDE can't be started
+
+    def __call__(self, ide: IdeInfo, folder: str) -> bool:
+        self.calls.append((ide.name, folder))
+        return self.works
+
+
+@pytest.fixture(autouse=True)
+def launcher(monkeypatch, fake_platform) -> FakeLauncher:
+    """Replace launching and the platform calls the panel makes, in every test."""
+    fake = FakeLauncher()
+    monkeypatch.setattr(ide_launcher, "launch", fake)
+    monkeypatch.setattr(platform, "detect_ides", fake_platform.detect_ides)
+    monkeypatch.setattr(platform, "open_in_file_manager", fake_platform.open_in_file_manager)
+    return fake
+
+
+@pytest.fixture
+def ides(fake_platform, data_folder) -> list[IdeInfo]:
+    """VS Code and PyCharm as files that exist, so NavDeck counts them as installed."""
+    found = []
+    for file_name, name, kind in [
+        ("Code.exe", "VS Code", "vscode"),
+        ("pycharm64.exe", "PyCharm 2026.2", "pycharm"),
+    ]:
+        exe = data_folder / "ides" / file_name
+        exe.parent.mkdir(exist_ok=True)
+        exe.write_bytes(b"")
+        found.append(IdeInfo(make_ide_id(str(exe)), name, kind, str(exe)))
+    fake_platform.ides = found
+    return found
+
+
+def make_panel(qtbot, fake_platform, data_folder, names: list[str], ides=None, missing=()) -> Panel:
+    """Build a shown panel whose store holds one project per name.
+
+    Every project gets a real folder, except the names in `missing`.
+    """
     store = ProjectStore(data_folder)
     for name in names:
-        store.add_project(str(data_folder / "projects" / name))
-    panel = Panel(store, build_theme(fake_platform.get_appearance()))
+        folder = data_folder / "projects" / name
+        if name not in missing:
+            folder.mkdir(parents=True, exist_ok=True)
+        store.add_project(str(folder))
+    panel = Panel(store, build_theme(fake_platform.get_appearance()), ides)
     qtbot.addWidget(panel)  # pytest-qt closes and cleans up the window after the test
     with qtbot.waitActive(panel):  # focus only moves inside the active window
         panel.show()
@@ -63,7 +116,7 @@ def test_search_filters_keeps_order_and_highlights_the_first(qtbot, fake_platfor
 def test_enter_in_search_opens_the_first_match(qtbot, fake_platform, data_folder):
     panel = make_panel(qtbot, fake_platform, data_folder, ["weekly-report", "pearl-pdf"])
     qtbot.keyClicks(panel.search, "pdf")
-    with qtbot.waitSignal(panel.open_requested) as signal:
+    with qtbot.waitSignal(panel.grid.open_requested) as signal:
         qtbot.keyClick(panel.search, Qt.Key.Key_Return)
     assert signal.args == [panel.grid.tiles[0].project.id]
 
@@ -136,7 +189,7 @@ def test_enter_on_the_grid_opens_the_highlighted_tile(qtbot, fake_platform, data
     panel = make_panel(qtbot, fake_platform, data_folder, SIX)
     qtbot.keyClick(panel.search, Qt.Key.Key_Down)
     qtbot.keyClick(panel.grid, Qt.Key.Key_Right)
-    with qtbot.waitSignal(panel.open_requested) as signal:
+    with qtbot.waitSignal(panel.grid.open_requested) as signal:
         qtbot.keyClick(panel.grid, Qt.Key.Key_Return)
     assert signal.args == [panel.grid.tiles[1].project.id]
 
@@ -144,7 +197,7 @@ def test_enter_on_the_grid_opens_the_highlighted_tile(qtbot, fake_platform, data
 def test_clicking_a_tile_asks_to_open_it(qtbot, fake_platform, data_folder):
     panel = make_panel(qtbot, fake_platform, data_folder, SIX)
     tile = panel.grid.tiles[2]
-    with qtbot.waitSignal(panel.open_requested) as signal:
+    with qtbot.waitSignal(panel.grid.open_requested) as signal:
         qtbot.mouseClick(tile, Qt.MouseButton.LeftButton)
     assert signal.args == [tile.project.id]
 
@@ -419,7 +472,7 @@ def test_clicking_the_hover_pin_pins_and_moves_the_tile_first(qtbot, fake_platfo
     tile.enterEvent(None)  # the mouse is over the tile: the pin shows
     assert tile.pin_icon.isVisible()
     pin_centre = tile.pin_icon.geometry().center()
-    with qtbot.assertNotEmitted(panel.open_requested):
+    with qtbot.assertNotEmitted(panel.grid.open_requested):
         qtbot.mouseClick(tile, Qt.MouseButton.LeftButton, pos=pin_centre)
     first = panel.grid.tiles[0]
     assert first.project.name == "foxtrot"
@@ -503,3 +556,480 @@ def test_panel_height_follows_removal_and_the_undo_bar(qtbot, fake_platform, dat
     assert panel.height() == expected
     panel._end_undo()
     assert panel.height() == three_rows - SIZES["tile_height"]
+
+
+# --- C7: opening projects, the IDE menus and missing folders ------------------------------------
+
+
+@pytest.fixture
+def still(fake_platform):
+    """Windows' "Show animations" off: tiles flip at once."""
+    fake_platform.appearance.animations = False
+
+
+def tile_of(panel: Panel, name: str):
+    """The tile of the project with this name."""
+    return next(tile for tile in panel.grid.tiles if tile.project.name == name)
+
+
+def click(qtbot, widget) -> None:
+    qtbot.mouseClick(widget, Qt.MouseButton.LeftButton)
+
+
+def folder_of(data_folder, name: str) -> Path:
+    return data_folder / "projects" / name
+
+
+def notes_of(panel: Panel) -> list[str]:
+    """Collect the notification texts the panel announces from now on."""
+    notes: list[str] = []
+    panel.notify.connect(notes.append)
+    return notes
+
+
+def submenu(menu: QMenu, title: str) -> QMenu:
+    return next(action.menu() for action in menu.actions() if action.text() == title)
+
+
+def texts(menu: QMenu) -> list[str]:
+    """The menu's item texts; "-" stands for a separator."""
+    return ["-" if action.isSeparator() else action.text() for action in menu.actions()]
+
+
+def choose(menu: QMenu, name: str) -> None:
+    """Click the item with this text, ticked or not."""
+    next(a for a in menu.actions() if a.text().split("\t")[0] == name).trigger()
+
+
+def test_click_opens_in_the_default_ide(qtbot, fake_platform, data_folder, ides, launcher):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    panel.store.set_default_ide(ides[1].id)
+    notes = notes_of(panel)
+    click(qtbot, tile_of(panel, "alpha"))
+    assert launcher.calls == [("PyCharm 2026.2", str(folder_of(data_folder, "alpha")))]
+    assert notes == ["Opening alpha in PyCharm 2026.2…"]
+    assert panel.isVisible()  # R03: the panel stays open
+
+
+def test_two_clicks_open_two_projects(qtbot, fake_platform, data_folder, ides, launcher):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    click(qtbot, tile_of(panel, "alpha"))
+    click(qtbot, tile_of(panel, "bravo"))
+    assert [name for name, _ in launcher.calls] == ["VS Code", "VS Code"]
+    assert [Path(folder).name for _, folder in launcher.calls] == ["alpha", "bravo"]
+
+
+def test_a_double_click_opens_only_once(qtbot, fake_platform, data_folder, ides, launcher):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    tile = tile_of(panel, "alpha")
+    click(qtbot, tile)
+    tile.mouseDoubleClickEvent(None)  # what Qt sends instead of the second press
+    qtbot.mouseRelease(tile, Qt.MouseButton.LeftButton)
+    assert len(launcher.calls) == 1
+
+
+def test_saved_ide_is_used(qtbot, fake_platform, data_folder, ides, launcher):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    panel.store.set_saved_ide(tile_of(panel, "alpha").project.id, ides[1].id)
+    panel.refresh()
+    click(qtbot, tile_of(panel, "alpha"))
+    assert launcher.calls[0][0] == "PyCharm 2026.2"
+
+
+def test_saved_ide_gone_opens_the_default_and_says_so(
+    qtbot, fake_platform, data_folder, ides, launcher
+):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    alpha = tile_of(panel, "alpha").project
+    panel.store.set_default_ide(ides[0].id)
+    panel.store.set_saved_ide(alpha.id, ides[1].id)
+    Path(ides[1].exe_path).unlink()  # PyCharm is uninstalled while NavDeck runs
+    notes = notes_of(panel)
+    panel.open_project(alpha.id)
+    assert launcher.calls[0][0] == "VS Code"
+    assert notes == ["PyCharm was not found. Opening in VS Code (default) instead."]
+    assert alpha.saved_ide == ides[1].id  # it stays saved (R10)
+
+
+def test_default_ide_gone_looks_again_and_opens_in_the_next(
+    qtbot, fake_platform, data_folder, ides, launcher, monkeypatch
+):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    panel.store.set_default_ide(ides[0].id)
+    Path(ides[0].exe_path).unlink()
+    looked = []
+    monkeypatch.setattr(platform, "detect_ides", lambda: looked.append(1) or [ides[1]])
+    notes = notes_of(panel)
+    click(qtbot, tile_of(panel, "alpha"))
+    assert looked == [1]
+    assert launcher.calls[0][0] == "PyCharm 2026.2"
+    expected = "VS Code was not found. Opened in PyCharm 2026.2 instead. "
+    assert notes == [expected + "Change your default IDE in Settings."]
+    assert panel.store.settings.default_ide == ides[0].id
+
+
+def test_no_ide_opens_nothing(qtbot, fake_platform, data_folder, launcher):
+    fake_platform.ides = []
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    notes = notes_of(panel)
+    click(qtbot, tile_of(panel, "alpha"))
+    assert launcher.calls == []
+    assert notes == ["No IDE found. Choose one in Settings."]
+
+
+def test_an_ide_that_wont_start_is_reported(qtbot, fake_platform, data_folder, ides, launcher):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    launcher.works = False
+    notes = notes_of(panel)
+    click(qtbot, tile_of(panel, "alpha"))
+    assert notes == ["Couldn't open alpha in VS Code. Try Open with, or check the IDE."]
+
+
+def test_missing_tiles_are_marked_and_go_last_unless_pinned(qtbot, fake_platform, data_folder):
+    names = ["alpha", "bravo", "charlie", "delta"]
+    panel = make_panel(qtbot, fake_platform, data_folder, names, missing=["alpha", "delta"])
+    qtbot.waitUntil(lambda: tile_of(panel, "alpha").missing)
+    assert shown_names(panel) == ["bravo", "charlie", "alpha", "delta"]
+    panel.grid.pin_toggled.emit(tile_of(panel, "delta").project.id)  # pinned stays first
+    assert shown_names(panel) == ["delta", "bravo", "charlie", "alpha"]
+    tile = tile_of(panel, "alpha")
+    assert tile.missing_label.isVisible()
+    assert tile.missing_label.text() == "Folder not found"
+    assert tile.face.graphicsEffect().opacity() == pytest.approx(0.55)
+    assert tile.accessibleName() == "alpha, no label, folder not found"
+    assert tile_of(panel, "delta").missing
+    assert not tile_of(panel, "bravo").missing
+    assert tile_of(panel, "bravo").face.graphicsEffect() is None
+
+
+def test_clicking_a_missing_tile_flips_it_and_opens_nothing(
+    qtbot, fake_platform, data_folder, ides, launcher, still
+):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides, missing=["echo"])
+    qtbot.waitUntil(lambda: tile_of(panel, "echo").missing)
+    tile = tile_of(panel, "echo")
+    height = tile.height()
+    click(qtbot, tile)
+    assert launcher.calls == []
+    assert tile.flipped
+    assert tile.back.isVisible()
+    assert not tile.face.isVisible()
+    assert tile.height() == height  # the tile never changes size
+    assert tile.back.locate_button.hasFocus()
+    assert tile.back.locate_button.text() == "Locate folder…"
+    assert tile.back.remove_button.accessibleName() == "Remove echo from NavDeck"
+
+
+def test_a_click_elsewhere_flips_the_tile_back(
+    qtbot, fake_platform, data_folder, ides, launcher, still
+):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides, missing=["echo"])
+    qtbot.waitUntil(lambda: tile_of(panel, "echo").missing)
+    echo = tile_of(panel, "echo")
+    click(qtbot, echo)
+    click(qtbot, panel.search)
+    assert not echo.flipped
+    assert echo.face.isVisible()
+    click(qtbot, echo)
+    click(qtbot, tile_of(panel, "alpha"))  # another tile: flips back and opens that one
+    assert not echo.flipped
+    assert [Path(folder).name for _, folder in launcher.calls] == ["alpha"]
+    click(qtbot, echo)
+    click(qtbot, echo)  # beside the buttons of the flipped tile
+    assert not echo.flipped
+    assert len(launcher.calls) == 1
+
+
+def test_esc_flips_back_then_clears_then_closes(qtbot, fake_platform, data_folder, still):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, missing=["echo"])
+    qtbot.waitUntil(lambda: tile_of(panel, "echo").missing)
+    qtbot.keyClicks(panel.search, "ec")
+    qtbot.keyClick(panel.search, Qt.Key.Key_Return)
+    echo = tile_of(panel, "echo")
+    assert echo.flipped
+    qtbot.keyClick(echo.back.locate_button, Qt.Key.Key_Escape)
+    assert not echo.flipped
+    assert panel.search.text() == "ec"
+    assert panel.grid.hasFocus()
+    qtbot.keyClick(panel.grid, Qt.Key.Key_Escape)
+    assert panel.search.text() == ""
+    qtbot.keyClick(panel.search, Qt.Key.Key_Escape)
+    assert not panel.isVisible()
+
+
+def test_keyboard_on_a_flipped_tile(qtbot, fake_platform, data_folder, monkeypatch, still):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, missing=["alpha"])
+    qtbot.waitUntil(lambda: tile_of(panel, "alpha").missing)
+    qtbot.keyClick(panel.search, Qt.Key.Key_Down)
+    for _ in range(5):
+        qtbot.keyClick(panel.grid, Qt.Key.Key_Right)  # alpha is last now
+    qtbot.keyClick(panel.grid, Qt.Key.Key_Return)
+    alpha = tile_of(panel, "alpha")
+    locate, remove = alpha.back.locate_button, alpha.back.remove_button
+    assert locate.hasFocus()
+    qtbot.keyClick(locate, Qt.Key.Key_Tab)
+    assert remove.hasFocus()
+    qtbot.keyClick(remove, Qt.Key.Key_Tab)
+    assert locate.hasFocus()
+    qtbot.keyClick(locate, Qt.Key.Key_Backtab)
+    assert remove.hasFocus()
+    qtbot.keyClick(remove, Qt.Key.Key_Up)  # the arrows switch between the two as well
+    assert locate.hasFocus()
+    qtbot.keyClick(locate, Qt.Key.Key_Escape)
+    assert not alpha.flipped
+    assert panel.grid.highlighted == 5  # still on alpha
+    qtbot.keyClick(panel.grid, Qt.Key.Key_Return)
+    qtbot.keyClick(locate, Qt.Key.Key_Tab)
+    qtbot.keyClick(remove, Qt.Key.Key_Return)  # Enter presses the focused button
+    assert "alpha" not in shown_names(panel)
+    assert panel.undo_label.text() == "alpha removed"
+
+
+def test_folder_deleted_while_open_flips_on_click(
+    qtbot, fake_platform, data_folder, ides, launcher, still
+):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    qtbot.wait(100)  # let the check that started on show finish
+    tile = tile_of(panel, "bravo")
+    assert not tile.missing
+    shutil.rmtree(folder_of(data_folder, "bravo"))
+    click(qtbot, tile)
+    assert launcher.calls == []
+    assert tile.missing and tile.flipped
+
+
+def test_a_folder_that_came_back_opens_normally(qtbot, fake_platform, data_folder, ides, launcher):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides, missing=["echo"])
+    qtbot.waitUntil(lambda: tile_of(panel, "echo").missing)
+    folder_of(data_folder, "echo").mkdir()
+    echo = tile_of(panel, "echo")
+    click(qtbot, echo)
+    assert not echo.missing
+    assert [Path(folder).name for _, folder in launcher.calls] == ["echo"]
+
+
+def test_each_show_checks_again(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, missing=["alpha"])
+    qtbot.waitUntil(lambda: tile_of(panel, "alpha").missing)
+    assert shown_names(panel)[-1] == "alpha"
+    folder_of(data_folder, "alpha").mkdir()
+    shutil.rmtree(folder_of(data_folder, "bravo"))
+    panel.hide()
+    panel.show()
+    qtbot.waitUntil(lambda: tile_of(panel, "bravo").missing)
+    assert shown_names(panel)[0] == "alpha"
+    assert shown_names(panel)[-1] == "bravo"
+
+
+def test_a_background_result_keeps_the_flipped_tile(qtbot, fake_platform, data_folder, still):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, missing=["echo"])
+    qtbot.waitUntil(lambda: tile_of(panel, "echo").missing)
+    echo_id = tile_of(panel, "echo").project.id
+    click(qtbot, tile_of(panel, "echo"))
+    bravo_id = tile_of(panel, "bravo").project.id
+    panel._on_folders_checked({echo_id, bravo_id})
+    assert panel.grid.flipped_tile.project.id == echo_id
+    assert panel.grid.flipped_tile.back.isVisible()
+    panel._on_folders_checked(set())  # everything is back: nothing stays flipped
+    assert panel.grid.flipped_tile is None
+
+
+def test_locate_keeps_everything_but_the_path(
+    qtbot, fake_platform, data_folder, ides, monkeypatch, still
+):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides, missing=["echo"])
+    echo = tile_of(panel, "echo").project
+    panel.store.set_label(echo.id, LABEL_LIVE)
+    panel.store.set_pinned(echo.id, True)
+    panel.store.set_saved_ide(echo.id, ides[1].id)
+    panel.refresh()
+    qtbot.waitUntil(lambda: tile_of(panel, "echo").missing)
+    new_place = data_folder / "moved" / "echo renamed 项目"
+    new_place.mkdir(parents=True)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda parent: str(new_place))
+    click(qtbot, tile_of(panel, "echo"))
+    click(qtbot, tile_of(panel, "echo").back.locate_button)
+    tile = tile_of(panel, "echo")
+    assert not tile.missing and not tile.flipped
+    assert tile.project.name == "echo"
+    assert (tile.project.pinned, tile.project.label) == (True, LABEL_LIVE)
+    assert tile.project.saved_ide == ides[1].id
+    restarted = ProjectStore(data_folder)
+    restarted.load()
+    assert str(new_place) in [project.path for project in restarted.projects]
+
+
+def test_locating_a_folder_already_in_navdeck_changes_nothing(
+    qtbot, fake_platform, data_folder, monkeypatch, still
+):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, missing=["echo"])
+    qtbot.waitUntil(lambda: tile_of(panel, "echo").missing)
+    echo = tile_of(panel, "echo").project
+    old_path = echo.path
+    taken = str(folder_of(data_folder, "alpha"))
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda parent: taken)
+    panel.locate_folder(echo.id)
+    assert panel.message.label.text() == "That folder is already in NavDeck"
+    assert echo.path == old_path
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda parent: "")  # cancelled
+    panel.locate_folder(echo.id)
+    assert echo.path == old_path
+
+
+def test_undo_after_removing_a_missing_tile(qtbot, fake_platform, data_folder, still):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, missing=["echo"])
+    qtbot.waitUntil(lambda: tile_of(panel, "echo").missing)
+    click(qtbot, tile_of(panel, "echo"))
+    click(qtbot, tile_of(panel, "echo").back.remove_button)
+    assert "echo" not in shown_names(panel)
+    panel.undo_remove()
+    assert tile_of(panel, "echo").missing
+
+
+def test_only_one_tile_is_flipped(qtbot, fake_platform, data_folder, still):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, missing=["alpha", "echo"])
+    qtbot.waitUntil(lambda: tile_of(panel, "echo").missing)
+    click(qtbot, tile_of(panel, "alpha"))
+    click(qtbot, tile_of(panel, "echo"))
+    assert not tile_of(panel, "alpha").flipped
+    assert tile_of(panel, "echo").flipped
+
+
+def test_the_animated_flip_ends_on_the_right_side(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, missing=["echo"])
+    qtbot.waitUntil(lambda: tile_of(panel, "echo").missing)
+    echo = tile_of(panel, "echo")
+    click(qtbot, echo)
+    assert not echo.back.isVisible()  # still squashing
+    qtbot.waitUntil(lambda: echo.back.isVisible())
+    assert echo.back.locate_button.hasFocus()
+    panel.grid.flip_back()
+    qtbot.waitUntil(lambda: echo.face.isVisible())
+    assert not echo.back.isVisible()
+    click(qtbot, echo)
+    panel.grid.flip_back()  # flipped back before the flip finished
+    qtbot.waitUntil(lambda: echo.face.isVisible())
+    qtbot.wait(300)
+    assert echo.face.isVisible() and not echo.back.isVisible()
+
+
+def test_menu_items_in_order(qtbot, fake_platform, data_folder, ides):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    menu = panel.grid.build_menu(tile_of(panel, "alpha").project)
+    assert texts(menu) == [
+        "Open",
+        "Open with",
+        "Always open with",
+        "-",
+        "Pin",
+        "Label",
+        "-",
+        "Open folder in File Explorer",
+        "-",
+        "Remove from NavDeck",
+    ]
+    assert texts(submenu(menu, "Open with")) == [
+        "VS Code\t✓",
+        "PyCharm 2026.2",
+        "-",
+        "Browse for IDE…",
+    ]
+    assert texts(submenu(menu, "Always open with")) == [
+        "VS Code",
+        "PyCharm 2026.2",
+        "-",
+        "Use default IDE\t✓",
+    ]
+
+
+def test_menu_of_a_missing_project(qtbot, fake_platform, data_folder, ides):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    menu = panel.grid.build_menu(tile_of(panel, "alpha").project, missing=True)
+    assert texts(menu) == ["Locate folder…", "Remove from NavDeck", "-", "Pin", "Label"]
+
+
+def test_menus_without_any_ide(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    menu = panel.grid.build_menu(tile_of(panel, "alpha").project)
+    assert texts(submenu(menu, "Open with")) == ["Browse for IDE…"]
+    assert texts(submenu(menu, "Always open with")) == ["Use default IDE\t✓"]
+
+
+def test_menu_open_opens(qtbot, fake_platform, data_folder, ides, launcher):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    choose(panel.grid.build_menu(tile_of(panel, "alpha").project), "Open")
+    assert [name for name, _ in launcher.calls] == ["VS Code"]
+
+
+def test_open_with_opens_once_and_saves_nothing(qtbot, fake_platform, data_folder, ides, launcher):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    project = tile_of(panel, "alpha").project
+    choose(submenu(panel.grid.build_menu(project), "Open with"), "PyCharm 2026.2")
+    assert launcher.calls[0][0] == "PyCharm 2026.2"
+    assert project.saved_ide is None
+    click(qtbot, tile_of(panel, "alpha"))
+    assert launcher.calls[1][0] == "VS Code"
+
+
+def test_always_open_with_saves_and_shows_the_icon(
+    qtbot, fake_platform, data_folder, ides, launcher
+):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    project = tile_of(panel, "alpha").project
+    icons = len(tile_of(panel, "alpha").face.findChildren(QLabel))
+    choose(submenu(panel.grid.build_menu(project), "Always open with"), "PyCharm 2026.2")
+    assert launcher.calls == []  # choosing saves; it doesn't open
+    assert len(tile_of(panel, "alpha").face.findChildren(QLabel)) == icons + 1
+    restarted = ProjectStore(data_folder)
+    restarted.load()
+    assert next(p for p in restarted.projects if p.name == "alpha").saved_ide == ides[1].id
+    menu = panel.grid.build_menu(project)
+    assert "PyCharm 2026.2\t✓" in texts(submenu(menu, "Always open with"))
+    assert "PyCharm 2026.2\t✓" in texts(submenu(menu, "Open with"))
+    choose(submenu(menu, "Always open with"), "Use default IDE")
+    assert project.saved_ide is None
+    assert len(tile_of(panel, "alpha").face.findChildren(QLabel)) == icons
+
+
+def test_browse_for_ide_adds_it_and_opens_once(
+    qtbot, fake_platform, data_folder, launcher, monkeypatch
+):
+    fake_platform.ides = []
+    exe = data_folder / "tools é" / "my & editor.exe"
+    exe.parent.mkdir()
+    exe.write_bytes(b"")
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(exe), ""))
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    project = tile_of(panel, "alpha").project
+    choose(submenu(panel.grid.build_menu(project), "Open with"), "Browse for IDE…")
+    assert [name for name, _ in launcher.calls] == ["my & editor"]
+    assert project.saved_ide is None
+    restarted = ProjectStore(data_folder)
+    restarted.load()
+    assert [ide.name for ide in restarted.custom_ides] == ["my & editor"]
+    listed = texts(submenu(panel.grid.build_menu(project), "Open with"))
+    assert listed[0] == "my && editor\t✓"  # "&&" shows as one "&"
+    click(qtbot, tile_of(panel, "bravo"))  # with no default chosen, the only IDE is used
+    assert len(launcher.calls) == 2
+
+
+def test_cancelling_browse_for_ide_does_nothing(
+    qtbot, fake_platform, data_folder, launcher, monkeypatch
+):
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: ("", ""))
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    panel.browse_for_ide(tile_of(panel, "alpha").project.id)
+    assert launcher.calls == []
+    assert panel.store.custom_ides == []
+
+
+def test_open_folder_in_file_explorer(qtbot, fake_platform, data_folder, still):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    qtbot.wait(100)  # let the check that started on show finish
+    alpha = tile_of(panel, "alpha").project
+    choose(panel.grid.build_menu(alpha), "Open folder in File Explorer")
+    assert fake_platform.opened_folders == [folder_of(data_folder, "alpha")]
+    shutil.rmtree(folder_of(data_folder, "alpha"))
+    choose(panel.grid.build_menu(alpha), "Open folder in File Explorer")
+    assert len(fake_platform.opened_folders) == 1  # the tile flips instead
+    assert tile_of(panel, "alpha").flipped

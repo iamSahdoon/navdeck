@@ -196,6 +196,8 @@ Pale background + dark text, so they read on any accent.
 └──────────────┘
 ```
 
+Decided 2026-12-11 (C7): the buttons are shown at full strength (only the missing tile's front is dimmed). Keyboard focus starts on *Locate folder…*; Tab or the arrow keys switch between the two. A click anywhere else, including beside the buttons, flips the tile back.
+
 ### 4.6 IDE picker screen (first launch)
 ```
 │ Choose your default IDE                          │  title (no +/⚙ in header; × hides)
@@ -252,6 +254,7 @@ Pale background + dark text, so they read on any accent.
 ```
 - Missing project menu: *Locate folder…*, *Remove from NavDeck*, ─, *Pin/Unpin*, *Label ▸*.
 - Decided 2026-12-10 (C6): icons are the Fluent `pin` / `pin-off`, `tag` and `delete`; the current label is ticked with the `checkmark` icon in the icon column. Qt style sheets can't colour one menu item's text, so *Remove from NavDeck* shows its `delete` icon in `danger_text` and its text in `text`. Menu key / Shift+F10 opens the menu below the highlighted tile's bottom-left corner.
+- Decided 2026-12-11 (C7): *Open* has the Fluent `open` icon, *Locate folder…* `folder`, *Open folder in File Explorer* `folder-open`; the two IDE submenus have no icon. In the IDE lists each IDE shows its own icon, so the current one is ticked with a ✓ on the right (also on *Use default IDE*). With no IDE at all, *Open with* holds only *Browse for IDE…*.
 - Menus (tray and right-click) use the panel's `surface`, `text`, square corners, 1 px `hairline` border, item height 30, `hover_overlay` on hover. *Why: one consistent look; Qt style sheet, no extra code.*
 
 ### 4.10 Message pop-up
@@ -298,7 +301,7 @@ Pale background + dark text, so they read on any accent.
 | ↓ | search box | highlight first tile |
 | ← → ↑ ↓ | grid | move highlight in 2-D; ↑ from top row → search box |
 | Enter | highlighted tile | open (or flip if missing) |
-| Enter | flipped tile | activates focused button (Tab switches between the two) |
+| Enter | flipped tile | activates focused button (Tab or an arrow switches between the two) |
 | Menu / Shift+F10 | highlighted tile | right-click menu |
 | Esc | Project screen | flip back → clear search → hide |
 | Esc | Settings screen | back to Project screen |
@@ -310,7 +313,7 @@ Pale background + dark text, so they read on any accent.
   - Tile: "`<name>`, `<label or 'no label'>`, `<'pinned' if pinned>`, `<'folder not found' if missing>`" e.g. "pearl-pdf, Live, pinned".
   - Header buttons: "Add project", "Settings", "Hide NavDeck". Search: "Search projects".
   - Flipped tile buttons: "Locate folder for pearl-pdf", "Remove pearl-pdf from NavDeck".
-- Contrast ≥ 4.5:1 for all text (checked by `test_theme`).
+- Contrast ≥ 4.5:1 for all text (checked by `test_theme`). Exception (decided 2026-12-11, C7): the faded missing tile (`missing_opacity`), about 2.6:1 on a mustard accent and 3.8:1 on light.
 - High Contrast mode: system colours, solid surface, 1 px borders in WindowText.
 - Respect "Show animations" and "Transparency effects".
 
@@ -340,6 +343,7 @@ Rules: sentence case; plain; verb first for actions; no "please", no "successful
 | msg_duplicate | `<name>` is already in NavDeck |
 | msg_drop_file | Drop a folder, not a file |
 | msg_locate_duplicate | That folder is already in NavDeck |
+| browse_filter | Programs (*.exe) |
 | tooltip_tile | `<name>`⏎`<path>` |
 
 ### Menus

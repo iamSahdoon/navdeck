@@ -148,7 +148,11 @@ def test_tokens_match_the_design_system_names():
         Appearance(high_contrast=True),
     ]
     for appearance in every_mode:
-        assert set(build_theme(appearance)) == colour_names | {"mode", "surface_opacity"}
+        assert set(build_theme(appearance)) == colour_names | {
+            "mode",
+            "surface_opacity",
+            "animations",
+        }
     assert set(SIZES) == design_doc_token_names("Size and spacing tokens")
     assert set(LABEL_COLORS) == set(LABEL_NAMES)
 

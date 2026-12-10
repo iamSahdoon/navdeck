@@ -4,11 +4,14 @@ It shows the store's projects as tiles, filters them while you type, and shows a
 or a "no results" message when there is nothing to show. Projects are added (+ button, empty
 state button, drag-and-drop), pinned, labelled and removed (with Undo) here: the panel asks the
 store, which saves at once, and then redraws the grid from the store.
+A click opens a project in an IDE (ide_launcher decides which one and starts it). Folders are
+checked every time the panel shows and again on click; a missing one is never opened.
 For now (stages C5-C7) it is a normal window; C8 makes it the frameless panel above the tray.
 Copy and look: design system §4, §9.
 """
 
 import os
+from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPainter, QPalette
@@ -24,7 +27,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from navdeck.models import Project
+from navdeck import ide_launcher
+from navdeck import platform_support as platform
+from navdeck.folder_check import FolderChecker, find_missing
+from navdeck.models import IdeInfo, Project
 from navdeck.project_store import ProjectStore
 from navdeck.theme import SIZES, style_sheet
 from navdeck.tile_grid import TileGrid, colored_icon, to_qcolor
@@ -50,6 +56,16 @@ COPY = {
     "undo_button": "Undo",
     "msg_duplicate": "{name} is already in NavDeck",
     "msg_drop_file": "Drop a folder, not a file",
+    "msg_locate_duplicate": "That folder is already in NavDeck",
+    "browse_filter": "Programs (*.exe)",
+    # Notifications: only logged until C8 adds the tray icon.
+    "n_opening": "Opening {name} in {ide}…",
+    "n_saved_ide_missing": "{saved} was not found. Opening in {default} (default) instead.",
+    "n_default_ide_missing": (
+        "{default} was not found. Opened in {other} instead. Change your default IDE in Settings."
+    ),
+    "n_no_ide": "No IDE found. Choose one in Settings.",
+    "n_launch_failed": "Couldn't open {name} in {ide}. Try Open with, or check the IDE.",
 }
 
 
@@ -117,13 +133,22 @@ class SearchBox(QLineEdit):
 class Panel(QWidget):
     """The panel window: header (title, +, gear, ×), search box, and the project grid."""
 
-    open_requested = Signal(str)  # a project id; app.py decides what opening means
+    notify = Signal(str)  # a notification text; app.py decides where it appears
 
-    def __init__(self, store: ProjectStore, theme: dict):
-        """Build the panel for the store's projects, coloured by the theme."""
+    def __init__(
+        self, store: ProjectStore, theme: dict, detected_ides: list[IdeInfo] | None = None
+    ):
+        """Build the panel for the store's projects, coloured by the theme.
+
+        `detected_ides` is what platform.detect_ides() found; custom IDEs come from the store.
+        """
         super().__init__()
         self.store = store
         self.theme = theme
+        self.detected_ides = list(detected_ides or [])
+        self.missing_ids: set[str] = set()  # projects whose folder wasn't there at last check
+        self.checker = FolderChecker()
+        self.checker.finished.connect(self._on_folders_checked)
         self.setWindowTitle(COPY["title"])
         self.setFixedWidth(SIZES["panel_width"])
         self.setStyleSheet(style_sheet(theme))
@@ -141,7 +166,7 @@ class Panel(QWidget):
         self.search.setPalette(palette)
         self.search.setAcceptDrops(False)  # a dropped folder must reach the panel, not the text
 
-        self.grid = TileGrid(theme)
+        self.grid = TileGrid(theme, self._ide_choices)
         self.empty_state = self._build_empty_state()
         self.no_results = self._build_no_results()
         self.undo_bar = self._build_undo_bar()
@@ -178,7 +203,12 @@ class Panel(QWidget):
         self.search.returnPressed.connect(self.grid.open_highlighted)
         self.grid.leave_top.connect(self._back_to_search)
         self.grid.typed.connect(self._type_into_search)
-        self.grid.open_requested.connect(self.open_requested)  # pass the signal on
+        self.grid.open_requested.connect(self.open_project)
+        self.grid.open_with_requested.connect(self.open_project)
+        self.grid.browse_ide_requested.connect(self.browse_for_ide)
+        self.grid.saved_ide_chosen.connect(self._set_saved_ide)
+        self.grid.explorer_requested.connect(self._show_in_explorer)
+        self.grid.locate_requested.connect(self.locate_folder)
         self.grid.pin_toggled.connect(self._toggle_pin)
         self.grid.label_chosen.connect(self._set_label)
         self.grid.remove_requested.connect(self.remove_project)
@@ -294,9 +324,9 @@ class Panel(QWidget):
     def refresh(self) -> None:
         """Show the projects matching the search: the grid, the empty state or "no results"."""
         query = self.search.text().strip()
-        projects = self.store.search(query, set())  # folders are checked for "missing" in C7
+        projects = self.store.search(query, self.missing_ids)  # missing ones go last (R07)
         has_projects = bool(self.store.projects)
-        self.grid.show_projects(projects)
+        self.grid.show_projects(projects, self.missing_ids)
         self.grid.setVisible(bool(projects))
         self.empty_state.setVisible(not has_projects)
         self.no_results.setVisible(has_projects and not projects)
@@ -408,6 +438,7 @@ class Panel(QWidget):
             self.store.restore_project(self.removed_project)
         self._end_undo()
         self.refresh()
+        self.check_folders()
 
     def _end_undo(self) -> None:
         """Hide the Undo bar; the removal is final now."""
@@ -422,6 +453,120 @@ class Panel(QWidget):
             if project.id == project_id:
                 return project
         return None
+
+    # --- Opening projects (R10-R14) -----------------------------------------------------------
+
+    def open_project(self, project_id: str, ide: IdeInfo | None = None) -> None:
+        """Open a project in a new IDE window. A missing folder flips its tile instead.
+
+        `ide` is the one picked with "Open with" (nothing is saved); None means the project's
+        saved IDE or the default one, with the fallbacks of R10.
+        """
+        project = self._project(project_id)
+        if project is None or not self._folder_is_there(project):
+            return
+        notice = None
+        if ide is None:
+            ide, notice = self._choose_ide(project)
+            if notice is not None:  # an IDE wasn't found: look again (R12), then choose again
+                self.detected_ides = platform.detect_ides()
+                ide, notice = self._choose_ide(project)
+        if ide is None:
+            self.notify.emit(COPY["n_no_ide"])
+        elif not ide_launcher.launch(ide, project.path):
+            self.notify.emit(COPY["n_launch_failed"].format(name=project.name, ide=ide.name))
+        else:
+            self.notify.emit(self._opened_text(project, ide, notice))
+
+    def _opened_text(self, project: Project, ide: IdeInfo, notice: str | None) -> str:
+        """The notification for a project that was just opened in `ide`."""
+        if notice == ide_launcher.NOTICE_SAVED_IDE_MISSING:
+            saved = ide_launcher.ide_name_from_id(project.saved_ide)
+            return COPY[notice].format(saved=saved, default=ide.name)
+        if notice == ide_launcher.NOTICE_DEFAULT_IDE_MISSING:
+            default = ide_launcher.ide_name_from_id(self.store.settings.default_ide)
+            return COPY[notice].format(default=default, other=ide.name)
+        return COPY["n_opening"].format(name=project.name, ide=ide.name)
+
+    def browse_for_ide(self, project_id: str) -> None:
+        """ "Browse for IDE…": remember the chosen program, then open the project in it once."""
+        start_folder = os.environ.get("ProgramFiles", "")
+        exe_path, _ = QFileDialog.getOpenFileName(self, "", start_folder, COPY["browse_filter"])
+        if not exe_path:
+            return
+        custom = self.store.add_custom_ide(exe_path)
+        for ide in self._ides():
+            if ide.id == custom.exe_path:  # a custom IDE's path is also its id
+                self.open_project(project_id, ide)
+
+    def _ides(self) -> list[IdeInfo]:
+        """Every IDE that can be started now, in the fixed order."""
+        return ide_launcher.usable_ides(self.detected_ides, self.store.custom_ides)
+
+    def _choose_ide(self, project: Project) -> tuple[IdeInfo | None, str | None]:
+        """The IDE a click uses for this project, and the notice key if one wasn't found."""
+        return ide_launcher.choose_ide(project, self.store.settings, self._ides())
+
+    def _ide_choices(self, project: Project) -> tuple[list[IdeInfo], str | None]:
+        """For the right-click menu: the IDEs to list, and the id of the one a click uses."""
+        current, _ = self._choose_ide(project)
+        return self._ides(), current.id if current else None
+
+    def _set_saved_ide(self, project_id: str, ide_id: str | None) -> None:
+        """ "Always open with": save the IDE on the project, or None for the default."""
+        self.store.set_saved_ide(project_id, ide_id)
+        self.refresh()
+
+    def _show_in_explorer(self, project_id: str) -> None:
+        """Open the project's folder in File Explorer (R22)."""
+        project = self._project(project_id)
+        if project is not None and self._folder_is_there(project):
+            platform.open_in_file_manager(Path(project.path))
+
+    # --- Missing folders (R09) ----------------------------------------------------------------
+
+    def check_folders(self) -> None:
+        """Check every project folder in the background, so the panel never waits."""
+        self.checker.check(self.store.projects)
+
+    def _on_folders_checked(self, missing: set) -> None:
+        """The background check finished: redraw if something went missing or came back."""
+        if missing == self.missing_ids:
+            return
+        self.missing_ids = missing
+        # Redrawing makes new tiles, so remember where the user is.
+        highlighted = self.grid.highlighted_id()
+        flipped = self.grid.flipped_tile.project.id if self.grid.flipped_tile else None
+        using_grid = self.grid.hasFocus() or flipped is not None
+        self.refresh()
+        if highlighted is not None and using_grid:
+            self.grid.set_highlight(self.grid.index_of(highlighted))
+        if flipped in missing:
+            self.grid.flip(flipped, animate=False)
+
+    def _folder_is_there(self, project: Project) -> bool:
+        """Check one folder right now (2 s at most). If it is gone, mark and flip its tile."""
+        missing = bool(find_missing({project.id: project.path}))
+        if missing:
+            self.missing_ids.add(project.id)
+        else:
+            self.missing_ids.discard(project.id)
+        self.grid.set_missing(project.id, missing)
+        if missing:
+            self.grid.flip(project.id)
+        return not missing
+
+    def locate_folder(self, project_id: str) -> None:
+        """ "Locate folder…": point a missing project at its new place, keeping everything else."""
+        folder = QFileDialog.getExistingDirectory(self)
+        if not folder:
+            return
+        if not self.store.relocate_project(project_id, folder):
+            self.message.show_message(COPY["msg_locate_duplicate"])
+            return
+        self.missing_ids.discard(project_id)
+        self.refresh()
+        self.check_folders()  # also drops an older check that is still looking at the old path
 
     # --- Keyboard and search ----------------------------------------------------------------
 
@@ -447,17 +592,27 @@ class Panel(QWidget):
         self.search.setFocus()
 
     def keyPressEvent(self, event) -> None:
-        """Esc clears the search text first; with no text it closes the panel (R21)."""
+        """Esc flips a tile back, then clears the search, then closes the panel (R21)."""
         if event.key() == Qt.Key.Key_Escape:
-            if self.search.text():
+            if self.grid.flipped_tile is not None:
+                self.grid.flip_back()
+            elif self.search.text():
                 self._clear_search()
             else:
                 self.close()  # C8 changes this to hiding the panel
         else:
             super().keyPressEvent(event)
 
+    def showEvent(self, event) -> None:
+        """Every time the panel opens: sort again, then check the folders (R07, R09)."""
+        super().showEvent(event)
+        if not event.spontaneous():  # "spontaneous" = only restored from being minimised
+            self.refresh()
+            self.check_folders()
+
     def hideEvent(self, event) -> None:
-        """The message pop-up goes away together with the panel (design §4.10)."""
+        """The message pop-up goes away with the panel (design §4.10); tiles flip back."""
+        self.grid.flip_back(animate=False)
         self.message.hide()
         super().hideEvent(event)
 

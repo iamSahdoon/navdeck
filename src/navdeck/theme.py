@@ -130,6 +130,9 @@ SIZES = {
     "pill_padding": (1, 6),  # vertical, horizontal
 }
 
+# How long things move, in milliseconds (design system §3, "Motion tokens"). C8 adds the rest.
+MOTION = {"tile_flip": 200}
+
 # Text styles: name -> (size in pixels, weight). The font is Windows' own system font.
 TYPOGRAPHY = {
     "title": (15, 600),
@@ -212,7 +215,8 @@ def pick_mode(appearance: Appearance) -> str:
 
 
 def build_theme(appearance: Appearance) -> dict:
-    """Return every colour token for the current Windows look, plus "mode" and "surface_opacity".
+    """Return every colour token for the current Windows look, plus "mode", "surface_opacity"
+    and "animations" (False when Windows' "Show animations" is off).
 
     "surface_opacity" is how opaque the surface is drawn over acrylic: 0.94 (accent, dark) or
     0.95 (light), and 1.0 (solid) when Transparency effects is off or High Contrast is on.
@@ -233,6 +237,7 @@ def build_theme(appearance: Appearance) -> dict:
         theme["undo_bar_bg"] = darken(theme["surface"], UNDO_BAR_DARKEN)
 
     theme["mode"] = mode
+    theme["animations"] = appearance.animations
     if mode == MODE_HIGH_CONTRAST or not appearance.transparency:
         theme["surface_opacity"] = 1.0
     elif mode == MODE_LIGHT:
@@ -278,6 +283,27 @@ QLineEdit:focus {{
 #tileName {{
     font-size: {name_size}px;
     font-weight: {name_weight};
+}}
+#missingText {{
+    font-size: {small_size}px;
+    font-weight: {small_weight};
+}}
+#flipLocate, #flipRemove {{
+    background: transparent;
+    border: {hairline};
+    padding: 0px 4px;
+}}
+#flipRemove {{
+    color: {theme["danger_text"]};
+}}
+#flipLocate:hover, #flipRemove:hover {{
+    background: {theme["hover_overlay"]};
+}}
+#flipLocate:pressed, #flipRemove:pressed {{
+    background: {theme["pressed_overlay"]};
+}}
+#flipLocate:focus, #flipRemove:focus {{
+    border: {focus};
 }}
 #secondary {{
     color: {theme["text_secondary"]};

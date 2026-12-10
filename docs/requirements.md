@@ -186,6 +186,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - *Locate folder…* opens the folder picker; the chosen path replaces the old path; name, pin, label and saved IDE are kept. If the chosen folder is already another project: the message pop-up shows "That folder is already in NavDeck" and nothing changes.
 - *Remove* behaves exactly like R06 (with Undo).
 - When a folder comes back (e.g. a USB drive is plugged in), the next check shows the tile as normal again.
+- Details (decided 2026-12-11, C7): a folder found missing on click is dimmed and flipped where it is; it moves to the end of the grid the next time the grid is redrawn (search, any change, panel opening). Clicking a dimmed tile whose folder has come back opens it. Only one tile is flipped at a time.
 
 **Acceptance criteria**
 - Given a project whose folder was deleted, when the panel opens, then within 2 s its tile is dimmed with "Folder not found".
@@ -206,6 +207,8 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
   - No IDE at all (or user skipped the picker) → nothing opens; notification "No IDE found. Choose one in Settings."
   - The IDE program fails to start → notification "Couldn't open pearl-pdf in VS Code. Try Open with, or check the IDE." and details in the log. NavDeck cannot detect an IDE that starts and then crashes (accepted).
 
+- Details (decided 2026-12-11, C7): an IDE counts as "found" only while its `.exe` exists, custom IDEs included. When a saved or default IDE isn't found, NavDeck looks for IDEs again right then, before choosing the fallback. A double-click on a tile counts as one click.
+
 **Acceptance criteria**
 - Given VS Code is the default and the project has no saved IDE, when the user clicks the tile, then VS Code starts with that folder and the notification appears.
 - Given the saved IDE was uninstalled, when the user clicks, then the default IDE opens it and the fallback notification appears.
@@ -213,6 +216,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 ### R11 — Each project opens in a new window
 **Behaviour**
 - Every open uses a new IDE window: VS Code and Cursor are started with `--new-window`; IntelliJ IDEA, PyCharm and Android Studio open each project in its own window by default; custom IDEs are started as `<exe> "<folder>"`.
+- A VS Code or Cursor added with *Browse for IDE…* (file name `Code.exe` or `Cursor.exe`) is still VS Code or Cursor, so it also gets `--new-window` (decided 2026-12-11, C7).
 - If the project is already open, the IDE's own behaviour applies (VS Code and JetBrains IDEs bring the existing window to the front). Verified manually per IDE.
 
 **Acceptance criteria**
@@ -221,7 +225,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 ### R12 — Multiple IDEs: detection, Browse, custom IDEs
 **Behaviour**
 - **Detected IDEs (v1):** VS Code, Cursor, IntelliJ IDEA (Community, Ultimate), PyCharm (Community, Professional), Android Studio.
-- **Detection:** reads the Windows installed-programs list and checks known install folders (including JetBrains Toolbox). An IDE counts only if its `.exe` exists. Runs at every NavDeck start, and again in the background after a launch fails because an IDE was not found. No manual refresh.
+- **Detection:** reads the Windows installed-programs list and checks known install folders (including JetBrains Toolbox). An IDE counts only if its `.exe` exists. Runs at every NavDeck start, and again when a saved or default IDE isn't found (see R10). No manual refresh. A custom IDE whose `.exe` is gone stays saved but isn't listed in the right-click menus.
 - **Multiple versions/editions:** each is listed separately with edition and version, e.g. "IntelliJ IDEA Ultimate 2026.2". When NavDeck pre-selects or falls back, the newest wins.
 - **Browse for IDE…:** opens a file picker for an `.exe`. The chosen program becomes a **custom IDE**, named by its file name without `.exe` (e.g. "notepad++"), saved permanently, and listed in Open with, Always open with and Settings.
 - **Removing a custom IDE:** the × next to it in the Settings Default IDE dropdown. Detected IDEs cannot be removed. If the removed IDE was the default or a project's saved IDE, the R10 fallback rules apply from then on.
@@ -286,7 +290,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
   - Accent on taskbar **off** + Windows dark mode → dark grey surface, light text.
   - Accent on taskbar **off** + light mode → light surface, dark text.
 - Updates **live** when Windows changes (e.g. wallpaper rotation changes the accent).
-- Text contrast is always at least 4.5:1; the surface is adjusted if needed.
+- Text contrast is always at least 4.5:1; the surface is adjusted if needed. The one exception is the faded missing tile (see R28).
 - **Material:** Windows acrylic at ~90–95% opacity; fully solid when Windows "Transparency effects" is off or acrylic is unavailable.
 - **Corners:** square on Windows 10 and Windows 11.
 - **High Contrast mode:** no acrylic, no accent; Windows high-contrast colours with solid borders.
@@ -367,7 +371,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 ### R28 — Accessibility
 - Full keyboard use (R21).
 - Every tile and button has a screen-reader name, e.g. "pearl-pdf, Live, pinned" or "Add project".
-- Text contrast ≥ 4.5:1 on every surface (R19).
+- Text contrast ≥ 4.5:1 on every surface (R19). Exception (decided 2026-12-11, C7): a missing project's tile is faded as a whole (`missing_opacity` 0.55), name and "Folder not found" included, even though that is below 4.5:1 on some surfaces; its warning icon, tooltip and screen-reader name carry the state too.
 - Respects Windows "Show animations", "Transparency effects" and High Contrast mode.
 
 ## 5. Settings summary
