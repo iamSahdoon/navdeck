@@ -12,6 +12,7 @@ from navdeck.theme import (
     SIZES,
     build_theme,
     contrast_ratio,
+    darken,
     darken_until_readable,
     pick_mode,
     style_sheet,
@@ -139,7 +140,7 @@ def test_surface_is_solid_without_transparency_or_in_high_contrast():
 
 def test_tokens_match_the_design_system_names():
     colour_names = design_doc_token_names("Colour tokens")
-    assert len(colour_names) == 14  # guards against the doc table being read wrongly
+    assert len(colour_names) == 15  # guards against the doc table being read wrongly
     every_mode = [
         accent_appearance(MUSTARD),
         Appearance(dark_mode=True),
@@ -168,3 +169,12 @@ def test_style_sheet_is_accepted_by_qt(qtbot):
     widget.setStyleSheet(style_sheet(build_theme(accent_appearance(MUSTARD))))
     widget.ensurePolished()
     assert widget.palette().text().color().name().upper() == "#333333"  # search_text on accent
+
+
+def test_undo_bar_is_the_surface_darkened_ten_percent():
+    assert build_theme(Appearance(dark_mode=True))["undo_bar_bg"] == "#1C1C1C"  # 0x20 × 0.9
+    assert build_theme(Appearance(dark_mode=False))["undo_bar_bg"] == "#E6E6E6"  # design value
+    accent = build_theme(accent_appearance(MUSTARD))
+    assert accent["undo_bar_bg"] == darken(accent["surface"], 0.9)
+    # Darker than a surface that white text already passes on, so its text stays readable.
+    assert contrast_ratio(accent["text"], accent["undo_bar_bg"]) >= 4.5

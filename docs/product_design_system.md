@@ -61,6 +61,7 @@ Names are used in code (`theme.py`) and in this document. Values with "on accent
 | `focus_border` | `#FFFFFF` | `#1A1A1A` |
 | `search_bg` | `rgba(255,255,255,0.95)` (dark: `rgba(255,255,255,0.10)`) | `#FFFFFF` |
 | `search_text` | `#333333` (dark: `#DDDDDD`) | `#555555` |
+| `undo_bar_bg` | `surface` darkened 10% (each channel × 0.90) | `#E6E6E6` |
 | `warning_icon` | `#FFD27A` | `#9A6400` |
 | `danger_text` (Remove items) | `#FFB3B3` | `#B42318` |
 | `missing_opacity` | 0.55 (applied to the whole missing tile) | 0.55 |
@@ -155,6 +156,7 @@ Pale background + dark text, so they read on any accent.
 - A tile exists only for a real project. In an unfinished last row, empty cells have **no** border and **no** fill.
 - Tile content (top to bottom): row 1 = folder icon (or warning icon) left; saved-IDE icon (if any) and pin icon (if pinned) right. Row 2 = project name, one line, truncated with "…". Row 3 = label pill, or "Folder not found" for missing tiles, or empty.
 - Hovering a tile shows the pin icon even when unpinned (click toggles pin).
+  Decided 2026-12-10 (C6): the pin's click area is 16 × 16 (the icon is 13); its space is kept while hidden, so a saved-IDE icon never shifts when the pin appears.
 - Tooltip on hover/keyboard highlight: full name + newline + full path.
 - Grid scrolls vertically after 5 rows; scroll bar is the thin Windows overlay style, `text_secondary` colour.
   Decided 2026-12-10 (C5): a 6 px bar with a `text_secondary` handle and no arrows, placed beside the grid (the columns get 6 px narrower while it shows) rather than floating over it — far simpler in Qt and looks the same.
@@ -184,6 +186,7 @@ Pale background + dark text, so they read on any accent.
 │ pearl-pdf removed                         Undo   │  32 high, bottom of panel
 ```
 - Background: `surface` darkened 10% (light mode: `#E6E6E6`); full panel width; "Undo" is a text button in `text`, underlined on hover.
+  Decided 2026-12-10 (C6): token `undo_bar_bg` (§3). The bar sits inside the panel's 1 px border and the panel grows by 32 while it shows (nothing is covered); a name longer than 280 px is cut with "…" before " removed". The slide motion comes with C8.
 
 ### 4.5 Missing tile — flipped
 ```
@@ -248,6 +251,7 @@ Pale background + dark text, so they read on any accent.
  🗑  Remove from NavDeck          (danger_text)
 ```
 - Missing project menu: *Locate folder…*, *Remove from NavDeck*, ─, *Pin/Unpin*, *Label ▸*.
+- Decided 2026-12-10 (C6): icons are the Fluent `pin` / `pin-off`, `tag` and `delete`; the current label is ticked with the `checkmark` icon in the icon column. Qt style sheets can't colour one menu item's text, so *Remove from NavDeck* shows its `delete` icon in `danger_text` and its text in `text`. Menu key / Shift+F10 opens the menu below the highlighted tile's bottom-left corner.
 - Menus (tray and right-click) use the panel's `surface`, `text`, square corners, 1 px `hairline` border, item height 30, `hover_overlay` on hover. *Why: one consistent look; Qt style sheet, no extra code.*
 
 ### 4.10 Message pop-up
@@ -264,6 +268,7 @@ Pale background + dark text, so they read on any accent.
 - Slides out from the panel (`message_popup`), stays 4 s, slides back. A new message replaces the current one and restarts the 4 s. Hidden immediately when the panel hides.
 - Not focusable; screen readers announce its text.
 - Used only for the `msg_…` texts (§9). Tray notifications (`n_…`) stay separate.
+- Decided 2026-12-10 (C6): while the panel is still a normal window (C5–C7), the strip sits 4 px above its title bar, lined up with its left edge, and appears without motion (the slide and the "below" case come with C8).
 
 ## 5. States
 

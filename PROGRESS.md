@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**C6 — Managing projects in the panel** · Local (Windows) · Sonnet · branch `claude/c6-manage-projects`
+**C7 — Opening projects, IDE menus and missing folders** · Local (Windows) · Sonnet · branch `claude/c7-open-projects`
 
 ## Stages
 
@@ -20,8 +20,8 @@ All stages run **locally (Windows)**.
 | C2 | Project store (saving, rules, sorting, search) | Sonnet | Done — 2026-12-09 · branch `claude/c2-project-store`, PR [#3](https://github.com/iamSahdoon/navdeck/pull/3), merged |
 | C3 | IDE choosing, launching and folder checks | Sonnet | Done — 2026-12-09 · branch `claude/c3-ide-launcher`, PR [#4](https://github.com/iamSahdoon/navdeck/pull/4), merged |
 | C4 | Platform layer skeleton and theme | Opus | Done — 2026-12-09 · branch `claude/c4-platform-theme`, PR [#5](https://github.com/iamSahdoon/navdeck/pull/5), merged |
-| C5 | The panel and the tile grid | Opus | Done — 2026-12-10 · branch `claude/c5-panel-grid` (PR link is added to this row in C6) |
-| C6 | Managing projects in the panel | Sonnet | Not started |
+| C5 | The panel and the tile grid | Opus | Done — 2026-12-10 · branch `claude/c5-panel-grid`, PR [#6](https://github.com/iamSahdoon/navdeck/pull/6), merged |
+| C6 | Managing projects in the panel | Sonnet | Done — 2026-12-10 · branch `claude/c6-manage-projects` (PR link is added to this row in C7) |
 | C7 | Opening projects, IDE menus and missing folders | Sonnet | Not started |
 | C8 | Tray, positioning, motion, single copy, notifications | Opus | Not started |
 | C9 | IDE picker, Settings and first launch | Sonnet | Not started |
@@ -81,6 +81,15 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-10 · C5 · Logging goes to the terminal only for now (format from architecture §7); the `navdeck.log` file comes with C8's logging setup · C5 needed logging for `open_requested`; the log file belongs with the excepthook work · app.py
 - 2026-12-10 · C5 · Empty-state body and tip use `text_secondary`; the search box height comes from `setFixedHeight(30)` (a style-sheet min-height plus its 1 px border made it 32) · Design gave sizes, not these colours · theme.py, panel.py
 - 2026-12-10 · C5 · In tests, text with non-ASCII characters is put in the search box with `setText`: Qt's `keyClicks` test helper crashes the test process on characters like "é" or "项" (the app itself handles them; checked in a real run) · Test-tool limit · test_panel.py
+
+- 2026-12-10 · C6 · **"Try it yourself (after merging)".** Every session ending now has three parts: A. Review and merge · B. Try it yourself (after merging) · C. Next session. Part B is optional, for seeing the stage work: numbered PowerShell steps (cd, `git branch` → `* main`, activate `.venv`, `pip install -e ".[dev]"` only if `pyproject.toml` changed, `python -m navdeck`, what to try for each new feature, how to close it), with what he should see after each step · Sabique's decision · CLAUDE.md §15, development_approach §10, MASTER_PROMPT B6/B7, how_this_project_is_organised
+- 2026-12-10 · C6 · The panel asks the store, then redraws the whole grid from the store (`refresh()`); the grid only announces what the user asked for with signals (`pin_toggled`, `label_chosen`, `remove_requested`, `open_requested`) and builds the right-click menu (architecture §2) · One way data flows; tiles never drift from what's saved · panel.py, tile_grid.py
+- 2026-12-10 · C6 · Adding clears the search box (so the new or existing tile is in the grid) and scrolls to the new tile; a duplicate gets the keyboard highlight for the 4 s its message shows, unless the user starts using the keyboard. In a mixed drop, "Drop a folder, not a file" wins over a duplicate message; anything not a local folder (file, web link) counts as "not a folder" · R05 said "highlighted briefly" without details · requirements R05
+- 2026-12-10 · C6 · Undo bar: new colour token `undo_bar_bg` (dark/accent: `surface` × 0.90 per channel; light `#E6E6E6`; High Contrast: Window); the bar spans the panel inside its 1 px border and the panel grows by 32 while it shows (nothing is covered); names longer than 280 px are cut with "…" · Design gave "surface darkened 10%" only · product_design_system §3/§4.4, theme.py
+- 2026-12-10 · C6 · Message pop-up: a frameless `Tool` window owned by the panel (stays in front of it, never takes focus), 4 px above the panel's title bar while the panel is a normal window; no motion until C8 · Design §4.10 describes the C8 panel · product_design_system §4.10
+- 2026-12-10 · C6 · Right-click menu: Fluent icons `pin`/`pin-off`, `tag`, `delete`; the current label is ticked with the `checkmark` icon; *Remove from NavDeck* gets its icon in `danger_text` (text stays `text`) because Qt style sheets can't colour one menu item's text. Menu key / Shift+F10 open it below the highlighted tile · Qt limit; keeps the code simple · product_design_system §4.9
+- 2026-12-10 · C6 · Hover pin: 16 × 16 click area (13 px icon), space kept while hidden so the saved-IDE icon never shifts · Design silent on the hit area · product_design_system §4.1
+- 2026-12-10 · C6 · The grid deletes its old tiles with `deleteLater()` when it redraws, and each right-click menu is freed after use · Pinning from a tile's own menu or pin icon redraws the grid while that tile is still handling the click; deleting it at once could crash · tile_grid.py
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
