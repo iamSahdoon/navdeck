@@ -6,6 +6,7 @@ icon to the panel. The hotkey, start with Windows and first launch come in later
 
 import getpass
 import logging
+import signal
 import sys
 import tempfile
 from collections.abc import Callable
@@ -88,6 +89,9 @@ def answer_second_copies(server: QLocalServer, show_panel: Callable[[], None]) -
 
 def main() -> int:
     """Start NavDeck, run until "Quit NavDeck" is chosen, and return the exit code."""
+    # Ctrl+C in the terminal ends NavDeck at once. Python's own handling would never get a turn
+    # while Qt waits for events. (Every change is already saved, so nothing is lost.)
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
     app = QApplication(sys.argv)  # every Qt app needs exactly one of these, created first
     app.setApplicationName("NavDeck")
     app.setQuitOnLastWindowClosed(False)  # hiding or closing the panel never quits

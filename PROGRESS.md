@@ -107,6 +107,7 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-11 · C8 · On a screen too small for the panel the grid gets shorter and scrolls (never less than one row) · R03 "height capped to available space" · panel.py
 - 2026-12-11 · C8 · Tile and IDE icons are drawn once and kept in Qt's `QPixmapCache` · Opening the panel with 50 projects took about 280 ms; now about 110 ms (N01: ≤ 200 ms) · tile_grid.py
 - 2026-12-11 · C8 · Folder checks use daemon threads instead of a `ThreadPoolExecutor` · After *Quit*, the process stayed alive until a hung network folder answered (12 s in the test); Python waits for pool threads at exit · architecture §6, folder_check.py
+- 2026-12-11 · C8 · Ctrl+C ends NavDeck at once (`signal.SIGINT` set to the default); C8 has a second commit for it, as an exception to one commit per stage · Python's own handling never ran while Qt waited, and closing the panel no longer quits; Sabique chose a second commit over rewriting the pushed one · app.py
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
