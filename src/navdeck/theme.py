@@ -130,8 +130,17 @@ SIZES = {
     "pill_padding": (1, 6),  # vertical, horizontal
 }
 
-# How long things move, in milliseconds (design system §3, "Motion tokens"). C8 adds the rest.
-MOTION = {"tile_flip": 200}
+# How long things move, in milliseconds (design system §3, "Motion tokens").
+MOTION = {
+    "panel_show": 200,
+    "panel_hide": 150,
+    "tile_hover": 100,
+    "tile_press": 80,
+    "tile_flip": 200,
+    "undo_bar": 150,
+    "message_popup": 150,
+}
+SLIDE_DISTANCE = 12  # how far the panel and the message pop-up slide, in pixels
 
 # Text styles: name -> (size in pixels, weight). The font is Windows' own system font.
 TYPOGRAPHY = {
@@ -376,7 +385,20 @@ QMenu {{
     border: {hairline};
 }}
 QMenu::item {{
-    padding: 6px 24px 6px 8px;
+    padding: 7px 8px 6px 12px;  /* 30 px rows; the ✓ ends 13 px from the edge */
+}}
+/* Without this rule Qt draws every icon right on the menu's left edge. */
+QMenu::icon {{
+    left: 10px;
+}}
+QMenu::right-arrow {{
+    width: 10px;
+    height: 10px;
+    right: 8px;  /* ends 13 px from the edge, in line with the ✓ */
+}}
+/* The tray menu has no icons, ✓ or arrows, so its text gets the same room on both sides. */
+QMenu#trayMenu::item {{
+    padding-right: 12px;
 }}
 QMenu::item:selected {{
     background: {theme["hover_overlay"]};

@@ -130,6 +130,7 @@ Pale background + dark text, so they read on any accent.
 - **Tray glyph:** a 3×3 grid of small squares, outline style, one square (top-left) filled; single colour white; 16×16 and 32×32 (plus 20/24 for scaling). *Why white: matches other tray icons on a dark taskbar.* In Windows light taskbar mode, a dark version is used.
 - **App/installer icon:** the same glyph, white, on a filled square of `#2B2B2B`; sizes 16–256 in one `.ico`.
 - Files: `assets/navdeck.svg` (source), `assets/navdeck.ico`, `assets/tray-light.svg`, `assets/tray-dark.svg`.
+- Drawing (decided 2026-12-11, C8): on a 16 × 16 grid, nine 4 px squares with 1 px outlines and 1 px gaps. The tray uses `tray-light.svg` (white); W3 switches to `tray-dark.svg` when Windows' taskbar is light.
 
 ## 4. Screens and wireframes
 
@@ -186,7 +187,8 @@ Pale background + dark text, so they read on any accent.
 │ pearl-pdf removed                         Undo   │  32 high, bottom of panel
 ```
 - Background: `surface` darkened 10% (light mode: `#E6E6E6`); full panel width; "Undo" is a text button in `text`, underlined on hover.
-  Decided 2026-12-10 (C6): token `undo_bar_bg` (§3). The bar sits inside the panel's 1 px border and the panel grows by 32 while it shows (nothing is covered); a name longer than 280 px is cut with "…" before " removed". The slide motion comes with C8.
+  Decided 2026-12-10 (C6): token `undo_bar_bg` (§3). The bar sits inside the panel's 1 px border and the panel grows by 32 while it shows (nothing is covered); a name longer than 280 px is cut with "…" before " removed".
+  Decided 2026-12-11 (C8): the slide is the bar growing from 0 to 32 px; the panel grows with it, its tray corner staying put.
 
 ### 4.5 Missing tile — flipped
 ```
@@ -256,6 +258,7 @@ Decided 2026-12-11 (C7): the buttons are shown at full strength (only the missin
 - Decided 2026-12-10 (C6): icons are the Fluent `pin` / `pin-off`, `tag` and `delete`; the current label is ticked with the `checkmark` icon in the icon column. Qt style sheets can't colour one menu item's text, so *Remove from NavDeck* shows its `delete` icon in `danger_text` and its text in `text`. Menu key / Shift+F10 opens the menu below the highlighted tile's bottom-left corner.
 - Decided 2026-12-11 (C7): *Open* has the Fluent `open` icon, *Locate folder…* `folder`, *Open folder in File Explorer* `folder-open`; the two IDE submenus have no icon. In the IDE lists each IDE shows its own icon, so the current one is ticked with a ✓ on the right (also on *Use default IDE*). With no IDE at all, *Open with* holds only *Browse for IDE…*.
 - Menus (tray and right-click) use the panel's `surface`, `text`, square corners, 1 px `hairline` border, item height 30, `hover_overlay` on hover. *Why: one consistent look; Qt style sheet, no extra code.*
+- Spacing in every menu and submenu (decided 2026-12-11, C8): icons are 16 px and sit **12 px** from the menu's left edge, then **8 px** to the text. All text in a menu starts in one column, rows without an icon included (about 33 px from the edge; a menu with no icons at all, like the tray menu, starts its text at 12 px and keeps about the same space on the right). The IDE tick ✓ and the submenu arrow (10 × 10) both end **13 px** from the right edge. In the style sheet: item padding `7px 8px 6px 12px`, icon `left: 10px`, arrow `right: 8px`. *Why: without a rule for the icon, Qt draws it on the menu's very edge.*
 
 ### 4.10 Message pop-up
 ```
@@ -271,7 +274,7 @@ Decided 2026-12-11 (C7): the buttons are shown at full strength (only the missin
 - Slides out from the panel (`message_popup`), stays 4 s, slides back. A new message replaces the current one and restarts the 4 s. Hidden immediately when the panel hides.
 - Not focusable; screen readers announce its text.
 - Used only for the `msg_…` texts (§9). Tray notifications (`n_…`) stay separate.
-- Decided 2026-12-10 (C6): while the panel is still a normal window (C5–C7), the strip sits 4 px above its title bar, lined up with its left edge, and appears without motion (the slide and the "below" case come with C8).
+- Decided 2026-12-11 (C8): "slides out" is a 12 px move away from the panel with a fade; "slides back" is the reverse.
 
 ## 5. States
 
@@ -288,6 +291,7 @@ Decided 2026-12-11 (C7): the buttons are shown at full strength (only the missin
 ## 6. Motion details
 
 - Panel show: starts 12 px towards the taskbar, opacity 0 → final position, opacity 1, `panel_show`. Hide reverses with `panel_hide`.
+- Tile hover / press (decided 2026-12-11, C8): only the see-through wash fades (`tile_hover`, `tile_press`); the inner borders change at once, so a press still feels instant.
 - Clicks and typing work immediately during any animation; a new show/hide reverses the running animation from its current value.
 - Tile flip: horizontal scale 1 → 0 (100 ms), content swaps, 0 → 1 (100 ms). Tile size in the layout never changes.
 - Undo bar slides up from the panel bottom (150 ms), stays 5 s, slides down.

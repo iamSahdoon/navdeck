@@ -29,6 +29,7 @@ from PySide6.QtGui import (
     QIcon,
     QPainter,
     QPixmap,
+    QPixmapCache,
     QRegion,
 )
 from PySide6.QtSvg import QSvgRenderer
@@ -51,6 +52,9 @@ from PySide6.QtWidgets import (
 
 from navdeck.models import LABEL_NAMES, IdeInfo, Project
 from navdeck.theme import LABEL_COLORS, MOTION, SIZES, TYPOGRAPHY
+
+OUT = QEasingCurve.Type.OutCubic  # "ease-out": quick at first, then settles
+IN = QEasingCurve.Type.InCubic  # "ease-in": the reverse, for things leaving
 
 ICONS_FOLDER = Path(__file__).resolve().parents[2] / "assets" / "icons"  # Fluent icons (MIT)
 
@@ -82,6 +86,41 @@ MENU_COPY = {
 }
 
 
+class Glide(QVariantAnimation):
+    """A number that glides to a new value, calling `apply` with every step.
+
+    Starting again while it moves continues from where it is, so an interrupted animation
+    turns round smoothly instead of jumping. `position` is the number right now.
+    """
+
+    def __init__(self, parent: QObject, apply: Callable[[float], None]):
+        """Create a glide resting at 0."""
+        super().__init__(parent)
+        self.position = 0.0
+        self.apply = apply
+        self.valueChanged.connect(self._step)
+
+    def go(self, target: float, duration: int, curve: QEasingCurve.Type, animated: bool) -> None:
+        """Glide to `target` in `duration` ms; with animated=False, jump there at once."""
+        self.stop()
+        if not animated:
+            # Not a 0 ms animation: Qt stays silent when the end equals its own last value,
+            # even after `position` was set by hand.
+            self._step(float(target))
+            self.finished.emit()
+            return
+        self.setStartValue(float(self.position))
+        self.setEndValue(float(target))
+        self.setDuration(duration)
+        self.setEasingCurve(curve)
+        self.start()
+
+    def _step(self, value: float) -> None:
+        """Remember and hand on one animation frame."""
+        self.position = value
+        self.apply(value)
+
+
 def to_qcolor(value: str) -> QColor:
     """Turn a colour token ("#RRGGBB", "rgba(r,g,b,a)" or "transparent") into a QColor."""
     if value.startswith("rgba("):
@@ -94,6 +133,11 @@ def colored_icon(name: str, color: str, size: int) -> QPixmap:
     """Draw the icon assets/icons/<name>.svg in one colour token, `size` logical pixels wide."""
     # Draw at the screen's scale (e.g. 1.5 at 150%) so the icon stays sharp.
     ratio = QGuiApplication.instance().devicePixelRatio()
+    # Every tile needs the same few icons: drawing each once keeps opening the panel fast (N01).
+    key = f"icon {name} {color} {size} {ratio}"
+    pixmap = QPixmap()
+    if QPixmapCache.find(key, pixmap):
+        return pixmap
     pixmap = QPixmap(round(size * ratio), round(size * ratio))
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
@@ -103,6 +147,7 @@ def colored_icon(name: str, color: str, size: int) -> QPixmap:
     painter.fillRect(pixmap.rect(), to_qcolor(color))
     painter.end()
     pixmap.setDevicePixelRatio(ratio)
+    QPixmapCache.insert(key, pixmap)
     return pixmap
 
 
@@ -123,6 +168,16 @@ def picture_of(widget: QWidget) -> QPixmap:
 def ide_icon(exe_path: str) -> QIcon:
     """The IDE's own icon, read from its .exe (a generic icon if the file is gone)."""
     return QFileIconProvider().icon(QFileInfo(exe_path))
+
+
+def ide_pixmap(exe_path: str, size: int) -> QPixmap:
+    """The IDE's icon as a picture, read from the .exe once (Windows takes a while to give it)."""
+    key = f"ide {exe_path} {size}"
+    pixmap = QPixmap()
+    if not QPixmapCache.find(key, pixmap):
+        pixmap = ide_icon(exe_path).pixmap(size)
+        QPixmapCache.insert(key, pixmap)
+    return pixmap
 
 
 def accessible_name(project: Project, missing: bool = False) -> str:
@@ -197,6 +252,9 @@ class Tile(QWidget):
         self._squash = 1.0
         self._swapped = False  # the picture already shows the new side
         self._animation: QVariantAnimation | None = None
+        # The hover/pressed wash fades in and out (design §3: tile_hover, tile_press).
+        self._wash = "hover_overlay"  # the token being faded
+        self.fade = Glide(self, lambda _value: self.update())
 
         self.setFixedHeight(SIZES["tile_height"])
         # "Ignored" width: the grid gives every column the same width, whatever the content.
@@ -223,7 +281,7 @@ class Tile(QWidget):
         icon_row.addStretch()
         if project.saved_ide:
             saved_icon = QLabel()
-            saved_icon.setPixmap(ide_icon(project.saved_ide).pixmap(SIZES["icon_small"]))
+            saved_icon.setPixmap(ide_pixmap(project.saved_ide, SIZES["icon_small"]))
             icon_row.addWidget(saved_icon)
         # The pin icon always shows on a pinned tile, and on any tile under the mouse, where
         # clicking it toggles pinned (R07). 16 px wide (the pin is 13) to be easier to hit.
@@ -343,6 +401,22 @@ class Tile(QWidget):
         self.highlighted = highlighted
         self.update()
 
+    def _fade_wash(self) -> None:
+        """Fade towards the look for the mouse's state now (the borders change at once)."""
+        animated = self.theme["animations"]
+        if self.pressed:
+            self._wash = "pressed_overlay"
+            self.fade.position = 0.0
+            self.fade.go(1, MOTION["tile_press"], OUT, animated)
+        elif self.hovered:
+            if self._wash != "hover_overlay":  # just released: don't blink, go straight to hover
+                self._wash = "hover_overlay"
+                self.fade.position = 1.0 if self.fade.position > 0 else 0.0
+            self.fade.go(1, MOTION["tile_hover"], OUT, animated)
+        else:
+            self.fade.go(0, MOTION["tile_hover"], OUT, animated)
+        self.update()
+
     def resizeEvent(self, event) -> None:
         """Make both sides fill the tile, and cut the name with "…" to fit."""
         self.face.setGeometry(self.rect())
@@ -357,20 +431,20 @@ class Tile(QWidget):
         """The mouse moved onto the tile: show the hover state and the pin icon."""
         self.hovered = True
         self.pin_icon.setVisible(True)
-        self.update()
+        self._fade_wash()
 
     def leaveEvent(self, event) -> None:
         """The mouse left the tile: back to rest (a press is cancelled too)."""
         self.hovered = False
         self.pressed = False
         self.pin_icon.setVisible(self.project.pinned)
-        self.update()
+        self._fade_wash()
 
     def mousePressEvent(self, event) -> None:
         """Show the pressed state as soon as the button goes down (feels instant)."""
         if event.button() == Qt.MouseButton.LeftButton:
             self.pressed = True
-            self.update()
+            self._fade_wash()
 
     def mouseDoubleClickEvent(self, event) -> None:
         """Do nothing: a double-click counts as one click, so it can't open a project twice."""
@@ -379,7 +453,7 @@ class Tile(QWidget):
         """A press released on the tile counts as a click."""
         if event.button() == Qt.MouseButton.LeftButton and self.pressed:
             self.pressed = False
-            self.update()
+            self._fade_wash()
             position = event.position().toPoint()
             if self.pin_icon.isVisible() and self.pin_icon.geometry().contains(position):
                 self.pin_clicked.emit(self.project.id)  # the pin toggles; it doesn't open
@@ -394,10 +468,10 @@ class Tile(QWidget):
         """Draw the state overlay, the hairlines and the inner state border (design §5)."""
         painter = QPainter(self)
         width, height = self.width(), self.height()
-        if self.pressed:
-            painter.fillRect(self.rect(), to_qcolor(self.theme["pressed_overlay"]))
-        elif self.hovered:
-            painter.fillRect(self.rect(), to_qcolor(self.theme["hover_overlay"]))
+        if self.fade.position > 0:
+            painter.setOpacity(self.fade.position)
+            painter.fillRect(self.rect(), to_qcolor(self.theme[self._wash]))
+            painter.setOpacity(1)
 
         if self._picture is not None:  # a flip is running: draw the squashed side, centred
             squashed = width * self._squash
@@ -457,6 +531,7 @@ class TileGrid(QScrollArea):
         self.tiles: list[Tile] = []
         self.highlighted: int | None = None  # index of the highlighted tile, None = none
         self.flipped_tile: Tile | None = None  # the one tile showing its back, if any
+        self.full_height = 0  # the height for these tiles (the panel may make it less)
         self.setWidgetResizable(True)  # the tiles follow the grid's width
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -495,7 +570,8 @@ class TileGrid(QScrollArea):
             old_content.deleteLater()
         self.setWidget(content)
         content.setAutoFillBackground(False)  # setWidget turned it on; the surface must show
-        self.setFixedHeight(min(rows, SIZES["visible_rows"]) * SIZES["tile_height"])
+        self.full_height = min(rows, SIZES["visible_rows"]) * SIZES["tile_height"]
+        self.setFixedHeight(self.full_height)
         self.highlighted = None
 
     def set_highlight(self, index: int | None) -> None:

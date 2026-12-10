@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**C8 — Tray, positioning, motion, single copy, notifications** · Local (Windows) · Opus · branch `claude/c8-tray-panel`
+**C9 — IDE picker, Settings and first launch** · Local (Windows) · Sonnet · branch `claude/c9-settings-first-launch`
 
 ## Stages
 
@@ -22,8 +22,8 @@ All stages run **locally (Windows)**.
 | C4 | Platform layer skeleton and theme | Opus | Done — 2026-12-09 · branch `claude/c4-platform-theme`, PR [#5](https://github.com/iamSahdoon/navdeck/pull/5), merged |
 | C5 | The panel and the tile grid | Opus | Done — 2026-12-10 · branch `claude/c5-panel-grid`, PR [#6](https://github.com/iamSahdoon/navdeck/pull/6), merged |
 | C6 | Managing projects in the panel | Sonnet | Done — 2026-12-10 · branch `claude/c6-manage-projects`, PR [#7](https://github.com/iamSahdoon/navdeck/pull/7), merged |
-| C7 | Opening projects, IDE menus and missing folders | Sonnet | Done — 2026-12-11 · branch `claude/c7-open-projects` (PR link is added to this row in C8) |
-| C8 | Tray, positioning, motion, single copy, notifications | Opus | Not started |
+| C7 | Opening projects, IDE menus and missing folders | Sonnet | Done — 2026-12-11 · branch `claude/c7-open-projects`, PR [#8](https://github.com/iamSahdoon/navdeck/pull/8), merged |
+| C8 | Tray, positioning, motion, single copy, notifications | Opus | Done — 2026-12-11 · branch `claude/c8-tray-panel` (PR link is added to this row in C9) |
 | C9 | IDE picker, Settings and first launch | Sonnet | Not started |
 | W1 | Windows IDE detection | Opus | Not started |
 | W2 | Global hotkey, start with Windows, Explorer | Opus | Not started |
@@ -98,10 +98,21 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-11 · C7 · Menu icons: `open`, `folder`, `folder-open`; IDE lists tick with ✓ on the right because the icon column holds the IDE's icon; new string `browse_filter` "Programs (*.exe)" · product_design_system §4.9/§9
 - 2026-12-11 · C7 · The theme dictionary also carries `animations`; `theme.MOTION` holds `tile_flip` (C8 adds the other motion tokens) · The grid needs both and already gets the theme · theme.py
 - 2026-12-11 · C7 · A missing tile is faded as a whole (name and "Folder not found" too), although that text is below 4.5:1 on some surfaces (about 2.6:1 on mustard) · Sabique's choice after seeing three options · requirements R19/R28, product_design_system §8
+- 2026-12-11 · C8 · Menu spacing look "tick at the right": 12 px before icons, 8 px to the text, ✓ and arrows ending 13 px from the right edge. Cause: the style sheet had no `QMenu::icon` rule, so Qt drew icons on the menu's edge · Sabique's choice from three drawn looks · product_design_system §4.9, theme.py
+- 2026-12-11 · C8 · The tray click hides an open panel even without focus (R02); `toggle()`, for W2's hotkey, brings a panel behind another window forward instead (R04). Alt+F4 only hides. *Quit NavDeck* is the one way out · Clicking the tray takes the focus away, so one method can't do both · panel.py
+- 2026-12-11 · C8 · Single copy: a `QLockFile` decides who is first (two copies started together could both open a `QLocalServer` on Windows), and connecting to the server is the whole "show" message · Simpler and no race · architecture §8, app.py
+- 2026-12-11 · C8 · Until C9 builds the screen, the tray's *Settings* only opens the panel; a first launch starts quietly in the tray · The picker, Settings and first-launch notification are C9 · —
+- 2026-12-11 · C8 · The tray icon is the white glyph; `tray-dark.svg` is ready for W3, which will read whether the taskbar is light · `Appearance` has no taskbar-light value yet; Windows 10's default taskbar is dark · product_design_system §3, tray.py
+- 2026-12-11 · C8 · Motion: tile hover/press fades only the wash (borders at once); the Undo bar grows from 0 to 32 px with the panel; the message pop-up moves 12 px and fades · Docs gave durations, not the exact movement · product_design_system §4.4/§4.10/§6
+- 2026-12-11 · C8 · On a screen too small for the panel the grid gets shorter and scrolls (never less than one row) · R03 "height capped to available space" · panel.py
+- 2026-12-11 · C8 · Tile and IDE icons are drawn once and kept in Qt's `QPixmapCache` · Opening the panel with 50 projects took about 280 ms; now about 110 ms (N01: ≤ 200 ms) · tile_grid.py
+- 2026-12-11 · C8 · Folder checks use daemon threads instead of a `ThreadPoolExecutor` · After *Quit*, the process stayed alive until a hung network folder answered (12 s in the test); Python waits for pool threads at exit · architecture §6, folder_check.py
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
 
+- 2026-12-11 · C8 · Not wired yet, by design: `n_hotkey_taken` (W2), `n_first_launch` (C9), `n_update` (C10); window material and live theme changes (W3) · Each needs what its own stage builds
+- 2026-12-11 · C8 · For W3: in High Contrast the menu highlight is invisible (`hover_overlay` is `transparent`) · Seen again in C8's menu renders; check with the real system colours
 - 2026-12-10 · C5 · For W3: in High Contrast the search box (Window colour on a Window-coloured surface, no border at rest) has no visible edge until it is focused; check it with the real system colours · Seen in C5's High Contrast render; the design gives the search box no rest border
 
 ## Open questions

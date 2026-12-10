@@ -101,7 +101,7 @@ A test (`tests/test_platform_contract.py`) checks that both `windows.py` and `un
 ## 6. Background work and the hotkey (thread-safety)
 
 - **Hotkey:** no thread. Windows posts `WM_HOTKEY` to our thread; Qt's event loop receives it; the native event filter calls `on_pressed` → `panel.toggle()` on the UI thread.
-- **Folder checks:** `folder_check.FolderChecker.check(projects)` submits one job to `QThreadPool`. Inside the job, a `ThreadPoolExecutor` starts one `Path.is_dir()` check per path at once and waits one shared 2 s (so each path gets the full 2 s); a timeout or error counts as missing, and the pool is shut down without waiting for a hung path. The job emits `finished(set_of_missing_ids)`; Qt delivers it on the UI thread, where the panel updates tiles. A check started while another runs replaces its result (latest wins).
+- **Folder checks:** `folder_check.FolderChecker.check(projects)` submits one job to `QThreadPool`. Inside the job, one daemon thread per path starts its `Path.is_dir()` check at once and all share one 2 s wait (so each path gets the full 2 s); a timeout or error counts as missing. A hung path is left behind and, being a daemon thread, never delays *Quit NavDeck*. The job emits `finished(set_of_missing_ids)`; Qt delivers it on the UI thread, where the panel updates tiles. A check started while another runs replaces its result (latest wins).
 - **Update check:** a `QTimer` (first run after ~60 s, then every 24 h) starts one background job that calls `fetch_latest_version()`; the result comes back via a signal; the UI thread compares versions, updates Settings and shows the notification if `settings.notified_update` differs.
 - **Rule:** background code never touches widgets or `project_store`; it only emits a signal with plain data.
 
@@ -116,7 +116,7 @@ A test (`tests/test_platform_contract.py`) checks that both `windows.py` and `un
 
 1. `__main__.py` → `app.main()`.
 2. Create `QApplication`; set application name "NavDeck", empty organisation name; `setQuitOnLastWindowClosed(False)` (closing the panel never quits).
-3. **Single copy:** try to connect to `QLocalServer` named `NavDeck-<windows username>`. If it answers → send `"show"` and exit. Otherwise start the server; on `"show"` → `panel.show_panel()`.
+3. **Single copy:** take a `QLockFile` named `NavDeck-<windows username>.lock` in the temp folder (it decides who is first, even when two start together). If another copy holds it → connect to its `QLocalServer` of the same name and exit; connecting is the whole message. Otherwise start the server; a new connection → `panel.show_panel()`.
 4. Find the data folder (frozen → `%LOCALAPPDATA%\NavDeck`, source → `dev-data/`); create it.
 5. Set up logging (`navdeck.log` + terminal when running from source).
 6. Create `ProjectStore(data_folder)` and `load()` → returns whether this is a first launch and whether the file was broken.
