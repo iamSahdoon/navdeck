@@ -157,6 +157,7 @@ Pale background + dark text, so they read on any accent.
 - Hovering a tile shows the pin icon even when unpinned (click toggles pin).
 - Tooltip on hover/keyboard highlight: full name + newline + full path.
 - Grid scrolls vertically after 5 rows; scroll bar is the thin Windows overlay style, `text_secondary` colour.
+  Decided 2026-12-10 (C5): a 6 px bar with a `text_secondary` handle and no arrows, placed beside the grid (the columns get 6 px narrower while it shows) rather than floating over it — far simpler in Qt and looks the same.
 
 ### 4.2 Project screen — empty state (first launch or all removed)
 ```

@@ -26,10 +26,10 @@ Do these in order:
 7. **Run stage S0** exactly as Part G describes, using the guided-steps protocol (Part B3) for every task Sabique has to do himself.
 
 ### 0.3 Every later session
-Sabique pulls `main` (PowerShell or VS Code's terminal: `git checkout main`, `git pull`), then starts the session: Claude Code desktop app → new session → **Local** (not cloud) → choose the `navdeck` folder → pick the recommended model → paste the prompt the previous session gave him (session ending, part C). (Terminal alternative: PowerShell in the folder → `claude` → `/model`.) Start by:
+Sabique pulls `main` (PowerShell or VS Code's terminal: `git checkout main`, `git pull`), then starts the session: Claude Code desktop app → new session → **Local** (not cloud) → choose the `navdeck` folder → pick the recommended model → paste the prompt the previous session gave him (session ending, part B). (Terminal alternative: PowerShell in the folder → `claude` → `/model`.) Start by:
 1. Reading `CLAUDE.md` → `PROGRESS.md` (find **Next stage**, and any stage marked "In progress — stopped at step N") → this file's Parts B–F → **only your stage** in Part G → the doc sections it lists.
 2. **Resuming if needed:** if your stage is "In progress — stopped at step N", continue from step N (Part B10).
-3. **Checking the previous stage was finished on his side** — never assume: ask (clickable) whether he tested and merged the last PR; check with `git status`, `git branch` and `gh pr list --state open`. If it isn't merged, help him finish that first (Part B3).
+3. **Checking the previous stage was finished on his side** — never assume: check yourself with `git status`, `git branch` and `gh pr list --state all` whether the last PR is merged (he no longer tests stages — decided 2026-12-10). If it isn't merged, help him finish that first (Part B3).
 4. Making sure `main` is up to date (`git checkout main`, `git pull`) before creating the new branch.
 
 ---
@@ -66,7 +66,7 @@ Tell him: **don't create the `navdeck` repository on GitHub yourself** — S0 cr
 - Explain **why** each step exists, briefly — he wants to understand, not just follow.
 
 ### B3. Guided-steps protocol — tell, then wait
-Whenever Sabique has to do something himself (install a tool, sign in, run a command in his own window, click something on GitHub or Windows, test the app, merge a PR):
+Whenever Sabique has to do something himself (install a tool, sign in, run a command in his own window, click something on GitHub or Windows, merge a PR). He no longer tests stages — Claude does (decided 2026-12-10, B9):
 1. **Why** — one line on what this step is for.
 2. **Steps** — numbered, exact (commands in code blocks, buttons named exactly).
 3. **What you should see** — the expected result.
@@ -74,7 +74,7 @@ Whenever Sabique has to do something himself (install a tool, sign in, run a com
    *"Did you install Python 3.14?"* → **Done — it worked** · **I'm stuck / it failed** · **I see something different** · **Explain this step again**
 5. **Verify** — where possible, check it yourself (e.g. run `py -3.14 --version`, `git remote -v`, `gh pr view`) before moving on. If he's stuck or sees something different, help until it works, then ask again.
 
-**How strictly:** use this for **every** user task in **S0 through C5** (his first stages). After that, keep it for anything **new** (the first Windows-API stage W1, packaging and release in F1, going public) and for anything that changes his system or GitHub. For routine repeats (activate `.venv`, run the app), a clear instruction is enough unless he asks for step-by-step.
+**How strictly (decided 2026-12-10):** only for what he must do himself — merging the PR, and anything on GitHub or his system (W1, F1 and going public included). Write the complete guide first (why → every step → what he should see → what to do if it looks different), with exact commands in their own PowerShell code blocks; ask the "Did you do it?" question only where the next step depends on his answer.
 
 ### B4. Learning checkpoints (paused — decided 2026-12-09)
 While building, **no concept explanations and no checkpoints**: build the app first; the final teaching walkthrough (after F1) explains everything and brings the checkpoints back. If Sabique asks "why?", answer briefly and carry on. The original rule, for that walkthrough: after explaining each new concept, ask a short clickable check and wait:
@@ -88,10 +88,10 @@ Later stages: offer it for big new concepts only. Never move past a concept he s
 - Record every decision in the owning document and in `PROGRESS.md` → Decisions.
 
 ### B6. Stage workflow (every stage)
-1. Read (B1). 2. Check the listed doc sections for conflicts or gaps → ask → record. 3. Say the plan in one or two lines (no lecture). 4. Make sure his local repo is up to date (`git checkout main`, `git pull`) and create the stage branch. 5. Build in small steps, without teaching (B4). Keep `PROGRESS.md` current if the session may end early (B10). 6. Run the checks yourself through the venv's Python (B9): format, then lint, then tests; write the manual checks. 7. Update `PROGRESS.md` and any doc changed by a decision (`LEARNING.md` is written in the final teaching walkthrough). 8. One commit → push → PR (naming in `CLAUDE.md` §7) — ask before pushing and opening the PR. 9. End with the session ending format (`CLAUDE.md` §15), including the complete prompt for the next stage.
+1. Read (B1). 2. Check the listed doc sections for conflicts or gaps → ask → record. 3. Say the plan in one or two lines (no lecture). 4. Make sure his local repo is up to date (`git checkout main`, `git pull`) and create the stage branch. 5. Build in small steps, without teaching (B4). Keep `PROGRESS.md` current if the session may end early (B10). 6. Test it yourself (B9): format, then lint, then tests; offscreen renders; a background run of the app where real Windows matters; at least one "try to break it" check. 7. Update `PROGRESS.md` and any doc changed by a decision (`LEARNING.md` is written in the final teaching walkthrough). 8. One commit → push → PR (naming in `CLAUDE.md` §7; the body says how you tested it) — ask before pushing and opening the PR. 9. End with the session ending format (`CLAUDE.md` §15), including the complete prompt for the next stage.
 
-### B7. Always tell Sabique how to run and see the app
-Every stage explains: activate `.venv`, run `python -m navdeck` (his `npm run dev`), **exactly what he should see and where** (window, tray icon — tray overflow `^` if hidden), and that there is no hot reload: quit (tray → *Quit NavDeck*, or Ctrl+C in the terminal) and run again to see changes. While running from source, data goes to `dev-data\` in the repo, never to his real NavDeck data. In S0–C5, use the B3 protocol for this ("Do you see the window?").
+### B7. Running and looking at the app (decided 2026-12-10: Claude does it)
+Sabique no longer runs or tests stages. You run the app yourself, only in the background (B9), and look at it: what it shows and where (window, tray icon — tray overflow `^` if hidden). There is no hot reload: stop it and start it again to see changes. While running from source, data goes to `dev-data\` in the repo, never to his real NavDeck data. He still has the PowerShell commands in `CLAUDE.md` §8 if he wants to try it himself.
 
 ### B8. Safety
 Never commit secrets. Ask before anything irreversible or outward-facing (creating the GitHub repo, pushing, opening PRs, deleting files, changing repo visibility, publishing a release). Report honestly what passed, failed and wasn't verified. If blocked, stop and explain the options.
@@ -104,8 +104,12 @@ On Windows, Claude Code runs its own commands in **Git Bash**, not PowerShell, s
 .venv/Scripts/python.exe -m ruff check .     # then lint
 .venv/Scripts/python.exe -m pip install -e ".[dev]"
 ```
-**Don't run NavDeck's window yourself** (it blocks until closed). Check your work with pytest (offscreen); Sabique runs the app and tells you what he sees.
-Commands written **for Sabique** stay PowerShell: activate `.venv`, then `python -m navdeck`, `pytest`, `ruff format .`, `ruff check .`.
+**You test every stage yourself (decided 2026-12-10); Sabique only merges:**
+- pytest, with offscreen pytest-qt tests for new UI (use the `fake_platform` and `data_folder` fixtures);
+- visual checks: render widgets offscreen with `QWidget.grab()`, save the PNGs in your scratchpad and look at them;
+- where real Windows behaviour matters: start `.venv/Scripts/python.exe -m navdeck` **in the background only** (never in the foreground — it blocks until closed), capture its window, then stop it. Use `dev-data\` only; create sample projects with a tiny script or the C2 API;
+- at least one "try to break it" check; say honestly what you could not verify.
+Commands written **for Sabique** stay PowerShell.
 
 ### B10. Resuming a stage
 Stages with many steps and waits (especially S0) may hit a usage or context limit. Whenever a session might end before the stage is done (and in any case after each major step of S0), update the stage's row in `PROGRESS.md` to **"In progress — stopped at step N: <what's next>"**. A new session that finds this resumes exactly there, after checking with `git status` and Sabique what was already done.
@@ -222,7 +226,7 @@ All stages run **locally (Windows)**. The last column is only a note for a possi
 # Part F — Testing at a glance
 - **Automatic:** `pytest` (unit tests for logic; a few Qt tests that run "offscreen", meaning no window pops up, set once in `tests/conftest.py`). Like Vitest. Every stage adds tests for its new logic.
 - **Tidiness:** `ruff format .` first, then `ruff check .`. Like Prettier, then ESLint.
-- **Manual on Windows:** each stage lists checks from Part G's "Manual checks" table, written out step by step with expected results, plus at least one "try to break it" check.
+- **On Windows (run by Claude, decided 2026-12-10):** each stage lists checks from Part G's "Manual checks" table; Claude runs them itself (offscreen renders, a background run of the app), plus at least one "try to break it" check, and reports them in the PR body.
 - Details: `docs/development_approach.md` §8–9.
 
 ---
@@ -515,7 +519,7 @@ All stages run **locally (Windows)**. The last column is only a note for a possi
 
 ## Manual checks (Windows)
 
-Referenced by every stage and by `docs/requirements.md` §8. Each stage writes the relevant checks out in full, step by step, in its "How to test it on my PC" section.
+Referenced by every stage and by `docs/requirements.md` §8. Claude runs the relevant checks itself (B9) and reports them in the PR body's "How Claude tested it" section (decided 2026-12-10). Checks that need a person's hands or eyes on real hardware (the hotkey from other apps, start with Windows, the installer) are listed under "Not verified" until Claude can run them.
 
 | ID | Check | Expected |
 |---|---|---|

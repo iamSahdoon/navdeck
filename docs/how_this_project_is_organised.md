@@ -50,19 +50,20 @@ python -m navdeck                # start NavDeck from the source code
 - While running from source, NavDeck saves its data in the `dev-data\` folder inside the repo (never uploaded to GitHub), so testing never touches your real NavDeck.
 - Run the checks: `ruff format .` (tidies the code, like Prettier), then `ruff check .` (finds mistakes, like ESLint), then `pytest` (tests, like Vitest). Qt tests run "offscreen", so no windows pop up while they run.
 
-## Reviewing and testing a PR
+## Reviewing a PR
 
-1. Follow **A. Test it on your PC** from the session's last message — it lists every command and what you should see.
-2. Do the "try to break it" check it gives you.
-3. On GitHub: open the PR → **Files changed** (skim — you don't need to understand every line; read the comments and docstrings) → **Conversation** → **Merge pull request** → **Confirm merge** → **Delete branch**.
-4. On your PC:
+Since 2026-12-10 Claude tests every stage itself (tests, pictures of the panel, a run of the app in the background) and says in the PR what it checked and what it couldn't. You review and merge.
+
+1. Read the PR's **How Claude tested it** and **Not verified** sections.
+2. On GitHub: open the PR → **Files changed** (skim — you don't need to understand every line; read the comments and docstrings) → **Conversation** → **Merge pull request** → **Confirm merge** → **Delete branch**.
+3. On your PC:
    ```powershell
    git checkout main
    ```
    ```powershell
    git pull
    ```
-5. If something looks wrong: don't merge. Start a session describing what you saw; it will make a fix branch.
+4. If something looks wrong: don't merge. Start a session describing what you saw; it will make a fix branch.
 
 ## Learning from `LEARNING.md`
 
@@ -70,7 +71,7 @@ After each stage, read its chapter: what was built, file by file, a line-by-line
 
 ## When you have to do something yourself
 
-In the early stages (S0–C5), and later for anything new, Claude Code guides you one step at a time: why the step exists, the exact steps, what you should see, then a clickable question such as "Did you install Python 3.14?" (Done · I'm stuck · I see something different · Explain again). It **waits** for your answer and checks the result before moving on. It never assumes you've already done something, and it never chooses for you things that are yours to decide (like where the project folder lives).
+For anything you must do yourself — merging the PR, and anything on GitHub or your PC — Claude Code writes the complete guide: why the step exists, every step, what you should see and what to do if it looks different; where the next step depends on it, a clickable question such as "Did you install Python 3.14?" (Done · I'm stuck · I see something different · Explain again). It **waits** for your answer and checks the result before moving on. It never assumes you've already done something, and it never chooses for you things that are yours to decide (like where the project folder lives).
 
 ## Questions go both ways
 
@@ -88,8 +89,8 @@ Claude Code asks you whenever something is your call or unclear — sometimes wi
    ```
 3. Open the **Claude Code desktop app** → start a **new session** → choose **Local** (not cloud) → choose your `navdeck` folder.
 4. Pick the model the stage recommends (Opus or Sonnet).
-5. Paste the **stage prompt** from part C of the previous session's final message.
+5. Paste the **stage prompt** from part B of the previous session's final message.
    *(Terminal alternative for steps 3–4: in PowerShell in the folder, run `claude`, then `/model`.)*
-6. When it finishes: **test it on your PC** (part A), then **review and merge** the PR (part B).
+6. When it finishes: **review and merge** the PR (part A of the session's last message).
 
 If a session stops early (for example a usage limit), just start a new one with the same prompt. `PROGRESS.md` records where it stopped, and the new session continues from there.
