@@ -316,6 +316,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - Enter → open the highlighted tile (or flip it if missing). Menu key / Shift+F10 → right-click menu for the highlighted tile.
 - **Esc order:** (1) flip back a flipped tile; (2) clear non-empty search text; (3) hide the panel.
 - On the Settings and IDE picker screens: Tab moves between controls; Esc on Settings returns to the Project screen.
+- Details (decided 2026-12-10, C5): the highlight shows on the first tile while the search box has text (R15), and wherever the arrow keys put it; with an empty search box and the cursor in it, no tile is highlighted. ← / → go to the previous / next tile and continue on the row above / below. ↓ with no tile right below (unfinished last row) goes to the last tile. ↑ from the top row returns to the search box (the first match is highlighted again if there is search text).
 
 **Acceptance criteria**
 - Given 6 tiles, when the user presses ↓ then → then ↓, then the highlight is on the 5th tile.

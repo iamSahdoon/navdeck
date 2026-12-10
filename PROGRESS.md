@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**C5 — The panel and the tile grid** · Local (Windows) · Opus · branch `claude/c5-panel-grid`
+**C6 — Managing projects in the panel** · Local (Windows) · Sonnet · branch `claude/c6-manage-projects`
 
 ## Stages
 
@@ -19,8 +19,8 @@ All stages run **locally (Windows)**.
 | C1 | Data shapes and hotkey text | Sonnet | Done — 2026-12-09 · branch `claude/c1-models-hotkey`, PR [#2](https://github.com/iamSahdoon/navdeck/pull/2), merged |
 | C2 | Project store (saving, rules, sorting, search) | Sonnet | Done — 2026-12-09 · branch `claude/c2-project-store`, PR [#3](https://github.com/iamSahdoon/navdeck/pull/3), merged |
 | C3 | IDE choosing, launching and folder checks | Sonnet | Done — 2026-12-09 · branch `claude/c3-ide-launcher`, PR [#4](https://github.com/iamSahdoon/navdeck/pull/4), merged |
-| C4 | Platform layer skeleton and theme | Opus | Done — 2026-12-09 · branch `claude/c4-platform-theme` (PR link is added to this row in C5) |
-| C5 | The panel and the tile grid | Opus | Not started |
+| C4 | Platform layer skeleton and theme | Opus | Done — 2026-12-09 · branch `claude/c4-platform-theme`, PR [#5](https://github.com/iamSahdoon/navdeck/pull/5), merged |
+| C5 | The panel and the tile grid | Opus | Done — 2026-12-10 · branch `claude/c5-panel-grid` (PR link is added to this row in C6) |
 | C6 | Managing projects in the panel | Sonnet | Not started |
 | C7 | Opening projects, IDE menus and missing folders | Sonnet | Not started |
 | C8 | Tray, positioning, motion, single copy, notifications | Opus | Not started |
@@ -71,11 +71,21 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-09 · C4 · Colour tokens keep the design doc's `rgba(…)` text exactly; Qt style sheets read it as written (checked) · Values match the doc one-to-one · theme.py
 - 2026-12-09 · C4 · `style_sheet()` holds only the shared basics (text colour and size, search box, menus); each later stage adds rules for its own widgets · Widget names don't exist yet · theme.py
 - 2026-12-09 · C4 · `FakePlatform` lives in `tests/conftest.py`; tests set attributes (`ides`, `appearance`, `hotkey_free`, `material_works`) and read what the app asked for (`hotkey`, `on_hotkey`, `start_with_windows`, `opened_folders`); `data_folder` is an empty `NavDeck` folder in pytest's temp folder · development_approach §8 described it in outline · conftest.py
+- 2026-12-10 · C5 · **Claude tests, Sabique only merges.** Claude verifies every stage itself: ruff, pytest (offscreen pytest-qt for UI), offscreen renders with `QWidget.grab()` looked at as PNGs, and `python -m navdeck` run only in the background with `dev-data\` sample projects, its window captured, then stopped; at least one "try to break it" check. The PR body says How Claude tested it and Not verified. Guided steps are now only for merging and anything Sabique must do on GitHub or his system; the session ending has two parts (Review and merge · Next session) · Sabique's decision · CLAUDE.md §8/§12/§13/§14/§15, development_approach §2/§3/§4/§5/§7/§8/§9/§10, MASTER_PROMPT 0.3/B3/B6/B7/B9/Part F/Manual checks, how_this_project_is_organised
+- 2026-12-10 · C5 · Fluent UI System Icons downloaded (Sabique approved) from Microsoft's official repo: the 15 icons the design lists, 20 px "regular" style, saved as `assets/icons/<name>.svg` with the MIT `LICENSE`; recoloured at run time to `text` / `text_secondary` (Qt "source in" painting) · One colour-free file per icon works on every surface · assets/icons, tile_grid.py
+- 2026-12-10 · C5 · Keyboard highlight: shown on the first tile while there is search text, and wherever the arrows put it; none with an empty search. ←/→ continue across rows; ↓ with no tile below goes to the last tile; ↑ from the top row returns to search · R15/R21 didn't say when the highlight shows or what happens at row ends · requirements R21
+- 2026-12-10 · C5 · The grid, empty state and no-results message are swapped by showing one and hiding the others, not with a `QStackedWidget` · A `QStackedWidget` is as tall as its tallest page, but the panel's height must follow the grid (R03); switching whole screens (Settings, IDE picker) is C9's job · panel.py
+- 2026-12-10 · C5 · Seamless grid: every tile paints its top and left hairline, and its right/bottom one only where no tile sits next to it · No doubled lines, and empty cells get no border without extra widgets · tile_grid.py
+- 2026-12-10 · C5 · Scroll bar: 6 px, `text_secondary` handle, beside the grid rather than floating over it · Much simpler in Qt; looks the same · product_design_system §4.1
+- 2026-12-10 · C5 · Scope kept to C5: tile states change instantly (the 100/80 ms motion comes with C8's motion tokens); pin-on-hover and the + / gear / "Add project" buttons are wired in C6/C9; the missing look in C7; × and the final Esc close the window, which quits the app until C8 makes it a tray app; the saved-IDE icon already shows the IDE's real icon (`QFileIconProvider`) · Stage boundaries in MASTER_PROMPT Part G · —
+- 2026-12-10 · C5 · Logging goes to the terminal only for now (format from architecture §7); the `navdeck.log` file comes with C8's logging setup · C5 needed logging for `open_requested`; the log file belongs with the excepthook work · app.py
+- 2026-12-10 · C5 · Empty-state body and tip use `text_secondary`; the search box height comes from `setFixedHeight(30)` (a style-sheet min-height plus its 1 px border made it 32) · Design gave sizes, not these colours · theme.py, panel.py
+- 2026-12-10 · C5 · In tests, text with non-ASCII characters is put in the search box with `setText`: Qt's `keyClicks` test helper crashes the test process on characters like "é" or "项" (the app itself handles them; checked in a real run) · Test-tool limit · test_panel.py
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
 
-- (none yet)
+- 2026-12-10 · C5 · For W3: in High Contrast the search box (Window colour on a Window-coloured surface, no border at rest) has no visible edge until it is focused; check it with the real system colours · Seen in C5's High Contrast render; the design gives the search box no rest border
 
 ## Open questions
 Questions waiting for Sabique. Format: `YYYY-MM-DD · Stage · Question · Options`.

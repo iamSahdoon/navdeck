@@ -57,7 +57,7 @@ If this file disagrees with a document above, the document wins and this file ge
 - Design token and copy names exactly as in `docs/product_design_system.md`.
 - **Branch:** `claude/<stage-id>-<short-kebab-name>` (fixes `claude/fix-<what>`, docs `claude/docs-<what>`).
 - **Commit:** `<STAGE-ID>: <imperative summary under ~70 chars>` (or `Fix:` / `Docs:`), then a short bullet body (what + why). Never "update", "fix stuff", "wip". One commit per stage.
-- **PR title** = commit title. **PR body:** What changed · Why · How to test it on my PC · Not verified · Decisions for me.
+- **PR title** = commit title. **PR body:** What changed · Why · How Claude tested it (commands, results, screenshots looked at) · Not verified · Decisions for me.
 - **No Claude attribution** in commits or PR bodies: no `Co-Authored-By: Claude …` line, no "Generated with Claude Code" line.
 
 ## 8. Commands
@@ -71,7 +71,7 @@ ruff check .                        # then lint
 pytest                              # run tests
 pyinstaller packaging/navdeck.spec  # build dist/NavDeck/ (F1)
 ```
-**For Claude Code itself** (its shell on Windows is Git Bash): never activate the venv; call its Python directly — `.venv/Scripts/python.exe -m pytest`, `-m ruff format .`, `-m ruff check .`, `-m pip install -e ".[dev]"`. **Don't run NavDeck's window yourself** (it blocks until closed). Check your work with pytest (offscreen); Sabique runs the app and tells you what he sees.
+**For Claude Code itself** (its shell on Windows is Git Bash): never activate the venv; call its Python directly — `.venv/Scripts/python.exe -m pytest`, `-m ruff format .`, `-m ruff check .`, `-m pip install -e ".[dev]"`. **You test every stage yourself (decided 2026-12-10):** pytest (offscreen pytest-qt for UI); visual checks by rendering widgets offscreen with `QWidget.grab()` into PNGs in your scratchpad and looking at them; and where real Windows behaviour matters, run `.venv/Scripts/python.exe -m navdeck` **only in the background** (never in the foreground — it blocks until closed), capture its window, then stop it. Use `dev-data\` only (never Sabique's real NavDeck data); create sample projects with a tiny script or the C2 API.
 Installer: compile `packaging/navdeck.iss` with Inno Setup (F1). No hot reload: quit NavDeck and re-run to see changes.
 
 ## 9. Where sessions run
@@ -96,31 +96,28 @@ Installer: compile `packaging/navdeck.iss` with Inno Setup (F1). No hot reload: 
 - "You decide" → choose what a careful senior developer would pick for a beginner, explain in two lines, record it.
 - Before coding each stage: check the listed docs for conflicts/gaps; ask; record in the owning doc + `PROGRESS.md` → Decisions.
 - **Guide every step — never assume** Sabique already did something (installed a tool, activated `.venv`, pulled `main`). Give exact commands in their own code blocks, where to run them, and what he should see; wait for his result when the next step depends on it. Never assume his folder location, names or accounts — ask.
-- **Guided-steps protocol (`MASTER_PROMPT.md` Part B3):** for any task he must do himself — why → exact steps → what he should see → a clickable "Did you do it?" question (Done · I'm stuck · I see something different · Explain again) → **wait** for his answer → verify where possible. Strict for every task in S0–C5; afterwards for anything new (W1, F1, going public) or system/GitHub-changing.
+- **Guided-steps protocol (`MASTER_PROMPT.md` Part B3):** only for what Sabique must do himself — merging the PR, and anything on GitHub or his system (decided 2026-12-10: he no longer tests stages) — the complete guide first: why → every step → what he should see → what to do if it looks different; then, where the next step depends on it, a clickable "Did you do it?" question (Done · I'm stuck · I see something different · Explain again) → **wait** → verify where possible.
 - **No learning checkpoints** while building (decided 2026-12-09); they return in the final teaching walkthrough.
 
 ## 13. Definition of done
-Ruff clean · pytest green (new logic has tests) · manual Windows checks written out for Sabique (he runs the app; Claude checks with pytest) · docstrings and why-comments · platform and pure-module rules respected · docs and `PROGRESS.md` updated (`LEARNING.md` only in the final teaching walkthrough) · no unnecessary complexity · no secrets.
+Ruff clean · pytest green (new logic has tests) · **Claude checked it** (§14: tests, offscreen renders, a background run where real Windows matters, at least one "try to break it" check) · docstrings and why-comments · platform and pure-module rules respected · docs and `PROGRESS.md` updated (`LEARNING.md` only in the final teaching walkthrough) · no unnecessary complexity · no secrets.
 
-## 14. "How to test it on my PC" standard (every stage and fix)
-Numbered PowerShell steps, each with the expected result:
-1. You're already on the stage branch — check with `git branch` (the current branch has a `*`). If not, run `git checkout <branch>`.
-2. `.\.venv\Scripts\Activate.ps1`
-3. If the PR's *Files changed* list includes `pyproject.toml` (say so explicitly): `pip install -e ".[dev]"`
-4. `python -m navdeck` — say exactly **what Sabique should see** and where (tray ^ overflow if hidden)
-5. To see code changes: quit (tray → *Quit NavDeck*, or Ctrl+C) and run again
-6. `ruff format .`, then `ruff check .`, then `pytest`, with the expected output
-7. What to try for each feature, with the **expected result** for each step
-8. At least one **"try to break it"** check (deleted folder, empty list, spaces/Unicode path, hotkey twice, corrupted `dev-data\navdeck.json`)
-9. Quit NavDeck (tray → *Quit NavDeck*). Stay on the branch until you've merged; `git checkout main` comes only after merging (part B does it, then `git pull`).
+## 14. "How Claude tests it" standard (every stage and fix; decided 2026-12-10)
+Claude verifies every stage itself; Sabique only reviews and merges. In the PR body and the session ending, list:
+1. `ruff format .`, `ruff check .`, `pytest` (through `.venv/Scripts/python.exe -m …`), with the results
+2. Visual checks: what was rendered offscreen with `QWidget.grab()` (or captured from a background run) and what the PNGs showed
+3. Real Windows checks: `python -m navdeck` started **in the background** with sample projects in `dev-data\`, its window captured, then stopped — and what was seen
+4. At least one **"try to break it"** check (empty list, very long names, spaces/Unicode paths, corrupted `dev-data\navdeck.json`, many projects so the grid scrolls, hotkey twice)
+5. What could not be verified (e.g. clicks and keys in the real window, things only a person can judge)
+
+Merge steps for Sabique (in the session ending, part A): the PR link → *Files changed* → review → *Conversation* → *Merge pull request* → *Confirm merge* → *Delete branch*; then `git checkout main` and `git pull`, each in its own PowerShell code block, with what he should see.
 
 ## 15. Session ending format (final reply)
-**Always in full:** every ending lists every step Sabique has to follow — testing, review/merge clicks, the next-session routine and the prompt. Never "same as before".
-1. **Stage explanation:** what we built, key decisions, what passed, what failed, what wasn't verified.
-2. **"Your next steps"** — exactly three parts, written in full:
-   - **A. Test it on your PC** — the §14 standard.
-   - **B. Review and merge** — PR link; *Files changed* → review → *Conversation* → *Merge pull request* → *Confirm merge* → *Delete branch*; then `git checkout main` and `git pull`, each in its own code block; what to do if something looks wrong (don't merge; describe it in a new session → `claude/fix-<what>`).
-   - **C. Next session** — next stage id + one line on what it builds; **Local (Windows)**; the **recommended model** and why; how to start it (first `git checkout main` + `git pull` in PowerShell or VS Code's terminal; then Claude Code desktop app → new session → **Local** (not cloud) → choose the `navdeck` folder → pick the recommended model → paste the prompt; Terminal alternative: PowerShell in the folder → `claude` → `/model`); and **the exact prompt to paste**, complete and self-contained, in one code block, starting with: *"Work as if you were 100 times more capable — shown through simplicity…"* and including: stage id, branch name, read order (including resuming from `PROGRESS.md` if the stage is in progress), and the standing rules (build first, no teaching during the build; guide every step Sabique does himself without assuming; the guided-steps protocol; ask questions only when necessary, with clickable choices and a recommendation; conflict check; update docs + PROGRESS.md; call the venv's Python directly; platform-layer rule; never commit secrets; ask before irreversible actions; stop and explain if blocked; the testing standard; this ending format).
+**Always in full:** every ending lists every step Sabique has to follow — review/merge clicks, the next-session routine and the prompt. Never "same as before". (No testing part: Claude tests, decided 2026-12-10.)
+1. **Stage explanation:** what we built, key decisions, what Claude tested and how (§14), what passed, what failed, what wasn't verified.
+2. **"Your next steps"** — exactly two parts, written in full:
+   - **A. Review and merge** — PR link; *Files changed* → review → *Conversation* → *Merge pull request* → *Confirm merge* → *Delete branch*; then `git checkout main` and `git pull`, each in its own code block; what to do if something looks wrong (don't merge; describe it in a new session → `claude/fix-<what>`).
+   - **B. Next session** — next stage id + one line on what it builds; **Local (Windows)**; the **recommended model** and why; how to start it (first `git checkout main` + `git pull` in PowerShell or VS Code's terminal; then Claude Code desktop app → new session → **Local** (not cloud) → choose the `navdeck` folder → pick the recommended model → paste the prompt; Terminal alternative: PowerShell in the folder → `claude` → `/model`); and **the exact prompt to paste**, complete and self-contained, in one code block, starting with: *"Work as if you were 100 times more capable — shown through simplicity…"* and including: stage id, branch name, read order (including resuming from `PROGRESS.md` if the stage is in progress), and the standing rules (build first, no teaching during the build; Claude tests every stage itself and Sabique only merges (§8, §14); guide every step Sabique does himself without assuming; the guided-steps protocol; ask questions only when necessary, with clickable choices and a recommendation; conflict check; update docs + PROGRESS.md; call the venv's Python directly; platform-layer rule; never commit secrets; ask before irreversible actions; stop and explain if blocked; the testing standard; this ending format).
 
 ## 16. Model per stage
 Opus: architecture, Windows APIs, hotkey, acrylic, tricky Qt window behaviour, packaging, final verification. Sonnet: routine features, small fixes, docs, tests. Each stage names its model.

@@ -233,11 +233,16 @@ def build_theme(appearance: Appearance) -> dict:
 def style_sheet(theme: dict) -> str:
     """Build the Qt style sheet (Qt's version of CSS) for the panel from a theme.
 
-    Only the shared basics for now; later stages add rules for their own widgets.
+    Holds the shared basics plus the rules for the panel's widgets (found by their object
+    name, like "#title"); later stages add rules for their own widgets.
     The panel paints its own surface (so acrylic can show through), so it isn't set here.
     """
     body_size, body_weight = TYPOGRAPHY["body"]
+    title_size, title_weight = TYPOGRAPHY["title"]
+    name_size, name_weight = TYPOGRAPHY["tile_name"]
+    small_size, small_weight = TYPOGRAPHY["small"]
     hairline = f"{SIZES['hairline_width']}px solid {theme['hairline']}"
+    focus = f"{SIZES['focus_width']}px solid {theme['focus_border']}"
     return f"""
 QWidget {{
     color: {theme["text"]};
@@ -247,9 +252,85 @@ QWidget {{
 QLineEdit {{
     background: {theme["search_bg"]};
     color: {theme["search_text"]};
-    border: none;
+    border: {SIZES["hairline_width"]}px solid transparent;
     border-radius: {SIZES["radius"]}px;
-    min-height: {SIZES["search_height"]}px;
+    padding: 0px 4px;
+}}
+QLineEdit:focus {{
+    border: {SIZES["hairline_width"]}px solid {theme["focus_border"]};
+}}
+#title {{
+    font-size: {title_size}px;
+    font-weight: {title_weight};
+}}
+#tileName {{
+    font-size: {name_size}px;
+    font-weight: {name_weight};
+}}
+#secondary {{
+    color: {theme["text_secondary"]};
+}}
+#small {{
+    color: {theme["text_secondary"]};
+    font-size: {small_size}px;
+    font-weight: {small_weight};
+}}
+#headerButton {{
+    background: transparent;
+    border: none;
+}}
+#headerButton:hover {{
+    background: {theme["hover_overlay"]};
+}}
+#headerButton:pressed {{
+    background: {theme["pressed_overlay"]};
+}}
+#headerButton:focus {{
+    border: {focus};
+}}
+#textButton {{
+    background: transparent;
+    border: {hairline};
+    padding: 5px 14px;
+}}
+#textButton:hover {{
+    background: {theme["hover_overlay"]};
+}}
+#textButton:pressed {{
+    background: {theme["pressed_overlay"]};
+}}
+#textButton:focus, #linkButton:focus {{
+    border: {focus};
+}}
+#linkButton {{
+    background: transparent;
+    border: none;
+    padding: 2px 4px;
+}}
+#linkButton:hover {{
+    text-decoration: underline;
+}}
+#linkButton:pressed {{
+    background: {theme["pressed_overlay"]};
+}}
+QScrollArea {{
+    background: transparent;
+    border: none;
+}}
+QScrollBar:vertical {{
+    background: transparent;
+    width: 6px;
+    margin: 0px;
+}}
+QScrollBar::handle:vertical {{
+    background: {theme["text_secondary"]};
+    min-height: 24px;
+}}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
+    height: 0px;
+}}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+    background: transparent;
 }}
 QMenu {{
     background: {theme["surface"]};
