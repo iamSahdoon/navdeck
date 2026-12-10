@@ -1,7 +1,8 @@
 """Start-up and wiring for NavDeck.
 
-For now (stage C5) it loads your projects and shows the panel as a normal window in the middle
-of the screen. Later stages add the tray icon, the hotkey and the rest (architecture §8).
+For now (stage C7) it loads your projects, finds the IDEs and shows the panel as a normal
+window in the middle of the screen. Later stages add the tray icon, the hotkey and the rest
+(architecture §8).
 """
 
 import logging
@@ -26,9 +27,9 @@ def _setup_logging() -> None:
     )
 
 
-def _log_open_request(project_id: str) -> None:
-    """Stand-in until C7 opens projects: only write the request to the log."""
-    log.info("open requested for project %s (opening comes in C7)", project_id)
+def _log_notification(text: str) -> None:
+    """Stand-in until C8 adds the tray icon: a notification is only written to the log."""
+    log.info("notification: %s", text)
 
 
 def main() -> int:
@@ -41,8 +42,8 @@ def main() -> int:
     store.load()  # a missing or broken file simply gives an empty project list
     theme = build_theme(platform.get_appearance())
 
-    panel = Panel(store, theme)
-    panel.open_requested.connect(_log_open_request)
+    panel = Panel(store, theme, platform.detect_ides())
+    panel.notify.connect(_log_notification)
     # Centre the window on the screen (C8 moves it next to the tray instead).
     panel.move(panel.screen().availableGeometry().center() - panel.rect().center())
     panel.show()

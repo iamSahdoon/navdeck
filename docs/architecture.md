@@ -133,7 +133,7 @@ A test (`tests/test_platform_contract.py`) checks that both `windows.py` and `un
 ## 9. Key flows
 
 **Open a project (click or Enter)**
-`TileGrid.open_requested(id)` → `app` handler → re-check that one folder (fast path, 2 s limit) → missing? → `tile_grid.mark_missing(id)` and flip → else `ide_launcher.choose_ide(project, settings, ides)` returns `(ide, notice_key)` → `ide_launcher.launch(ide, project.path)` → `tray.notify(...)` with the opening/fallback/failure text → panel stays open.
+`TileGrid.open_requested(id)` → `Panel.open_project(id)` → re-check that one folder (fast path, 2 s limit) → missing? → `grid.set_missing(id, True)` and `grid.flip(id)` → else `ide_launcher.choose_ide(project, settings, ides)` returns `(ide, notice_key)` (a notice → `platform.detect_ides()` again and choose again) → `ide_launcher.launch(ide, project.path)` → `Panel.notify(text)` signal with the opening/fallback/failure text → `app` shows it (`tray.notify` from C8; logged until then) → panel stays open. *Open with* calls the same method with the chosen IDE.
 
 **Add a project**
 `Panel.add_requested` (+ button / tray item / drop) → `QFileDialog` (or dropped paths) → `store.add_project(path)` returns the new project or a "duplicate" result → panel refreshes the grid / highlights the existing tile / shows the message → store has already saved.

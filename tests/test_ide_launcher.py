@@ -3,6 +3,8 @@
 import subprocess
 import sys
 
+import pytest
+
 from navdeck.ide_launcher import (
     NOTICE_DEFAULT_IDE_MISSING,
     NOTICE_NO_IDE,
@@ -12,6 +14,7 @@ from navdeck.ide_launcher import (
     choose_ide,
     ide_name_from_id,
     launch,
+    usable_ides,
 )
 from navdeck.models import CustomIde, IdeInfo, Project, Settings, make_ide_id
 
@@ -178,3 +181,18 @@ def test_launch_really_starts_a_program():
 def test_launch_returns_false_when_the_exe_does_not_exist():
     ide = IdeInfo("x", "x", "custom", "C:\\no\\such\\folder\\missing-ide.exe")
     assert launch(ide, "D:\\app") is False
+
+
+@pytest.mark.parametrize("file_name", ["Code.exe", "cursor.exe"])
+def test_browsed_vs_code_or_cursor_still_opens_a_new_window(file_name):
+    exe = f"C:\\Tools\\{file_name}"
+    ide = IdeInfo(exe.lower(), "Code", "custom", exe)
+    assert build_command(ide, "D:\\my project") == [exe, "--new-window", "D:\\my project"]
+
+
+def test_usable_ides_drops_programs_that_are_gone(tmp_path):
+    here = tmp_path / "editor.exe"
+    here.write_bytes(b"")
+    gone = tmp_path / "uninstalled.exe"
+    custom = [CustomIde(str(here), "editor"), CustomIde(str(gone), "uninstalled")]
+    assert [ide.name for ide in usable_ides([], custom)] == ["editor"]

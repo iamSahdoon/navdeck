@@ -5,6 +5,7 @@ The notice texts live in docs/product_design_system.md §9; this module only ret
 """
 
 import logging
+import os
 import re
 import subprocess
 from pathlib import PureWindowsPath
@@ -17,8 +18,10 @@ log = logging.getLogger(__name__)
 KIND_ORDER = ["vscode", "cursor", "intellij", "pycharm", "android_studio", "custom"]
 
 # These two start a new window only when told to (R11). The other IDEs open each folder in its
-# own window by themselves.
+# own window by themselves. The exe names cover a VS Code or Cursor added with "Browse for IDE...",
+# which is of kind "custom".
 NEW_WINDOW_KINDS = {"vscode", "cursor"}
+NEW_WINDOW_EXES = {"code.exe", "cursor.exe"}
 
 # Notice keys returned by choose_ide(); the texts are in the design system, section 9.
 NOTICE_SAVED_IDE_MISSING = "n_saved_ide_missing"
@@ -53,6 +56,11 @@ def build_ide_list(detected: list[IdeInfo], custom: list[CustomIde]) -> list[Ide
         if ide_id not in detected_ids:  # browsing to an IDE NavDeck already found adds nothing
             ides.append(IdeInfo(ide_id, item.name, "custom", item.exe_path))
     return ides
+
+
+def usable_ides(detected: list[IdeInfo], custom: list[CustomIde]) -> list[IdeInfo]:
+    """Return build_ide_list() without the IDEs whose .exe is no longer there (R12)."""
+    return [ide for ide in build_ide_list(detected, custom) if os.path.isfile(ide.exe_path)]
 
 
 def ide_name_from_id(ide_id: str) -> str:
@@ -91,7 +99,8 @@ def choose_ide(
 
 def build_command(ide: IdeInfo, folder: str) -> list[str]:
     """Return the exact command that opens the folder in the IDE (R11), as a list of arguments."""
-    if ide.kind in NEW_WINDOW_KINDS:
+    exe_name = PureWindowsPath(ide.exe_path).name.lower()
+    if ide.kind in NEW_WINDOW_KINDS or exe_name in NEW_WINDOW_EXES:
         return [ide.exe_path, "--new-window", folder]
     return [ide.exe_path, folder]
 

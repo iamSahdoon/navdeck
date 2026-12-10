@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**C7 — Opening projects, IDE menus and missing folders** · Local (Windows) · Sonnet · branch `claude/c7-open-projects`
+**C8 — Tray, positioning, motion, single copy, notifications** · Local (Windows) · Opus · branch `claude/c8-tray-panel`
 
 ## Stages
 
@@ -21,8 +21,8 @@ All stages run **locally (Windows)**.
 | C3 | IDE choosing, launching and folder checks | Sonnet | Done — 2026-12-09 · branch `claude/c3-ide-launcher`, PR [#4](https://github.com/iamSahdoon/navdeck/pull/4), merged |
 | C4 | Platform layer skeleton and theme | Opus | Done — 2026-12-09 · branch `claude/c4-platform-theme`, PR [#5](https://github.com/iamSahdoon/navdeck/pull/5), merged |
 | C5 | The panel and the tile grid | Opus | Done — 2026-12-10 · branch `claude/c5-panel-grid`, PR [#6](https://github.com/iamSahdoon/navdeck/pull/6), merged |
-| C6 | Managing projects in the panel | Sonnet | Done — 2026-12-10 · branch `claude/c6-manage-projects` (PR link is added to this row in C7) |
-| C7 | Opening projects, IDE menus and missing folders | Sonnet | Not started |
+| C6 | Managing projects in the panel | Sonnet | Done — 2026-12-10 · branch `claude/c6-manage-projects`, PR [#7](https://github.com/iamSahdoon/navdeck/pull/7), merged |
+| C7 | Opening projects, IDE menus and missing folders | Sonnet | Done — 2026-12-11 · branch `claude/c7-open-projects` (PR link is added to this row in C8) |
 | C8 | Tray, positioning, motion, single copy, notifications | Opus | Not started |
 | C9 | IDE picker, Settings and first launch | Sonnet | Not started |
 | W1 | Windows IDE detection | Opus | Not started |
@@ -90,6 +90,14 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-10 · C6 · Right-click menu: Fluent icons `pin`/`pin-off`, `tag`, `delete`; the current label is ticked with the `checkmark` icon; *Remove from NavDeck* gets its icon in `danger_text` (text stays `text`) because Qt style sheets can't colour one menu item's text. Menu key / Shift+F10 open it below the highlighted tile · Qt limit; keeps the code simple · product_design_system §4.9
 - 2026-12-10 · C6 · Hover pin: 16 × 16 click area (13 px icon), space kept while hidden so the saved-IDE icon never shifts · Design silent on the hit area · product_design_system §4.1
 - 2026-12-10 · C6 · The grid deletes its old tiles with `deleteLater()` when it redraws, and each right-click menu is freed after use · Pinning from a tile's own menu or pin icon redraws the grid while that tile is still handling the click; deleting it at once could crash · tile_grid.py
+- 2026-12-11 · C7 · The panel itself runs the open flow (it calls `ide_launcher`, as architecture §3 allows) and announces notification texts with a `notify` signal; `app.py` logs them until C8 adds the tray · Simpler to follow and test than a handler in `app.py` · architecture §9, panel.py
+- 2026-12-11 · C7 · A browsed `Code.exe` / `Cursor.exe` also gets `--new-window` · A browsed IDE is "custom", but R11 says every open uses a new window · requirements R11, ide_launcher.py
+- 2026-12-11 · C7 · An IDE is used and listed only while its `.exe` exists; when a saved or default IDE isn't found, detection runs again directly (no background thread) before the fallback · Makes the R10 fallbacks work for an IDE removed while NavDeck runs; threads stay limited to the two modules in CLAUDE.md §5 · requirements R10/R12
+- 2026-12-11 · C7 · A folder found missing on click is dimmed and flipped in place; it moves to the end at the next redraw. A folder that came back opens on that click. A double-click opens once · Moving the tile away from under the mouse would be confusing · requirements R09/R10
+- 2026-12-11 · C7 · Flip details: only the front of a missing tile is dimmed; arrows switch between the two buttons like Tab (Qt's normal button behaviour); the squash is a picture of the tile's content, so grid lines stay still · product_design_system §4.5/§7, tile_grid.py
+- 2026-12-11 · C7 · Menu icons: `open`, `folder`, `folder-open`; IDE lists tick with ✓ on the right because the icon column holds the IDE's icon; new string `browse_filter` "Programs (*.exe)" · product_design_system §4.9/§9
+- 2026-12-11 · C7 · The theme dictionary also carries `animations`; `theme.MOTION` holds `tile_flip` (C8 adds the other motion tokens) · The grid needs both and already gets the theme · theme.py
+- 2026-12-11 · C7 · A missing tile is faded as a whole (name and "Folder not found" too), although that text is below 4.5:1 on some surfaces (about 2.6:1 on mustard) · Sabique's choice after seeing three options · requirements R19/R28, product_design_system §8
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
