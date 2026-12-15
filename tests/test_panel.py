@@ -15,51 +15,14 @@ from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
 from PySide6.QtGui import QContextMenuEvent, QDropEvent
 from PySide6.QtWidgets import QFileDialog, QLabel, QMenu
 
-from navdeck import ide_launcher
 from navdeck import platform_support as platform
-from navdeck.models import LABEL_COMPLETED, LABEL_IN_PROGRESS, LABEL_LIVE, IdeInfo, make_ide_id
+from navdeck.models import LABEL_COMPLETED, LABEL_IN_PROGRESS, LABEL_LIVE
 from navdeck.panel import Panel
 from navdeck.project_store import ProjectStore
 from navdeck.theme import SIZES, build_theme
 from navdeck.tile_grid import accessible_name, to_qcolor
 
-
-class FakeLauncher:
-    """Stands in for ide_launcher.launch: records what would have been started."""
-
-    def __init__(self):
-        self.calls: list[tuple[str, str]] = []  # (IDE name, folder)
-        self.works = True  # False = act as if the IDE can't be started
-
-    def __call__(self, ide: IdeInfo, folder: str) -> bool:
-        self.calls.append((ide.name, folder))
-        return self.works
-
-
-@pytest.fixture(autouse=True)
-def launcher(monkeypatch, fake_platform) -> FakeLauncher:
-    """Replace launching and the platform calls the panel makes, in every test."""
-    fake = FakeLauncher()
-    monkeypatch.setattr(ide_launcher, "launch", fake)
-    monkeypatch.setattr(platform, "detect_ides", fake_platform.detect_ides)
-    monkeypatch.setattr(platform, "open_in_file_manager", fake_platform.open_in_file_manager)
-    return fake
-
-
-@pytest.fixture
-def ides(fake_platform, data_folder) -> list[IdeInfo]:
-    """VS Code and PyCharm as files that exist, so NavDeck counts them as installed."""
-    found = []
-    for file_name, name, kind in [
-        ("Code.exe", "VS Code", "vscode"),
-        ("pycharm64.exe", "PyCharm 2026.2", "pycharm"),
-    ]:
-        exe = data_folder / "ides" / file_name
-        exe.parent.mkdir(exist_ok=True)
-        exe.write_bytes(b"")
-        found.append(IdeInfo(make_ide_id(str(exe)), name, kind, str(exe)))
-    fake_platform.ides = found
-    return found
+pytestmark = pytest.mark.usefixtures("launcher")  # no test starts a real IDE
 
 
 def make_panel(qtbot, fake_platform, data_folder, names: list[str], ides=None, missing=()) -> Panel:

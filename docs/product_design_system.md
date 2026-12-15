@@ -214,6 +214,7 @@ Decided 2026-12-11 (C7): the buttons are shown at full strength (only the missin
 │                                     [ Continue ] │
 ```
 - None found: list replaced by "No IDEs found. Browse for your IDE, or skip for now." and buttons *Browse for IDE…* and *Skip for now* (Continue hidden).
+- Decided 2026-12-15 (C9): the screen stays until *Continue* or *Skip for now*, also when the panel is hidden and opened again; the header shows only its title and × (the title is the screen's "Choose your default IDE"). Rows are 36 px radio buttons with the IDE's icon (20 px) and a 1 px `hairline` frame around the list; the radio is a ring with a dot. *Browse for IDE…* adds the program as a custom IDE (saved at once) and selects it. Nothing is added to the project list from this screen (the + button, the tray's *Add project…* and drops do nothing until it is finished).
 
 ### 4.7 Settings screen
 ```
@@ -231,6 +232,8 @@ Decided 2026-12-11 (C7): the buttons are shown at full strength (only the missin
 - Default IDE dropdown items: each IDE with icon; custom IDEs have a × at the right of the item (removes it); last item *Browse for IDE…*.
 - Recorder: shows the current hotkey; click → shows "Press your shortcut…"; Esc cancels recording. Messages appear under it in `small`.
 - Toggle, dropdown and buttons are square, 1 px `hairline` border, `hover_overlay` on hover.
+- Decided 2026-12-15 (C9): the toggle is a button reading *On* or *Off*; *On* is filled with `text` and its words are in `surface`. The recorder shows the hotkey as stored (`Ctrl+Alt+P`, no spaces around the +) and *Reset to Ctrl+Alt+P* is a link right-aligned under it, the message line (`small`, right-aligned) below that. "Settings reset" is a `small` line under the Reset row, gone the next time Settings opens. The dropdown button shows the default IDE's icon and name (cut with "…" when long, the full name in its tooltip); with none chosen it shows the first IDE (what a click would open), and with no IDE at all it reads *Browse for IDE…*. Its list is a menu of rows: icon, name, a ✓ on the current one and a × on custom IDEs only (tooltip "Remove `<ide>`"), then a line and *Browse for IDE…* (which makes the browsed IDE the default). ↑/↓ move a `hover_overlay` highlight down the list and Enter chooses; the × is mouse-only. Rows are 30 px; the list is as wide as the button (260).
+- Decided 2026-12-15 (C9): every link button (*Clear search*, *Undo*, *Browse for IDE…*, *Reset to …*) has a 2 px transparent border at rest, so its keyboard focus border no longer cuts the text.
 
 ### 4.8 Tray menu
 ```
