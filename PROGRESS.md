@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**C9 — IDE picker, Settings and first launch** · Local (Windows) · Sonnet · branch `claude/c9-settings-first-launch`
+**W1 — Windows IDE detection** · Local (Windows) · Opus · branch `claude/w1-ide-detection`
 
 ## Stages
 
@@ -23,8 +23,8 @@ All stages run **locally (Windows)**.
 | C5 | The panel and the tile grid | Opus | Done — 2026-12-10 · branch `claude/c5-panel-grid`, PR [#6](https://github.com/iamSahdoon/navdeck/pull/6), merged |
 | C6 | Managing projects in the panel | Sonnet | Done — 2026-12-10 · branch `claude/c6-manage-projects`, PR [#7](https://github.com/iamSahdoon/navdeck/pull/7), merged |
 | C7 | Opening projects, IDE menus and missing folders | Sonnet | Done — 2026-12-11 · branch `claude/c7-open-projects`, PR [#8](https://github.com/iamSahdoon/navdeck/pull/8), merged |
-| C8 | Tray, positioning, motion, single copy, notifications | Opus | Done — 2026-12-11 · branch `claude/c8-tray-panel` (PR link is added to this row in C9) |
-| C9 | IDE picker, Settings and first launch | Sonnet | Not started |
+| C8 | Tray, positioning, motion, single copy, notifications | Opus | Done — 2026-12-11 · branch `claude/c8-tray-panel`, PR [#9](https://github.com/iamSahdoon/navdeck/pull/9), merged |
+| C9 | IDE picker, Settings and first launch | Sonnet | Done — 2026-12-15 · branch `claude/c9-settings-first-launch` (PR link is added to this row in W1) |
 | W1 | Windows IDE detection | Opus | Not started |
 | W2 | Global hotkey, start with Windows, Explorer | Opus | Not started |
 | W3 | Native Windows look | Opus | Not started |
@@ -109,10 +109,26 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-11 · C8 · Folder checks use daemon threads instead of a `ThreadPoolExecutor` · After *Quit*, the process stayed alive until a hung network folder answered (12 s in the test); Python waits for pool threads at exit · architecture §6, folder_check.py
 - 2026-12-11 · C8 · Ctrl+C ends NavDeck at once (`signal.SIGINT` set to the default); C8 has a second commit for it, as an exception to one commit per stage · Python's own handling never ran while Qt waited, and closing the panel no longer quits; Sabique chose a second commit over rewriting the pushed one · app.py
 
+- 2026-12-15 · C9 · The panel has a `current_screen` ("project", "settings", "picker"); the header changes with it (← and "Settings" on Settings; only the title and × on the picker) and the screens are shown/hidden, not stacked, so the height keeps following the content · Same reason as C5's grid decision; a `QStackedWidget` is as tall as its tallest page · panel.py
+- 2026-12-15 · C9 · A panel hidden on Settings opens on the Project screen next time; the first-launch picker stays until *Continue* or *Skip for now*. While it shows, the tray's *Settings*, the + button, *Add project…* and drops do nothing (the panel just opens) · Docs silent; adding projects before the first choice would create the data file by the back door · requirements R20/R21, design §4.6
+- 2026-12-15 · C9 · *Browse for IDE…* on the picker saves the custom IDE at once (every change is saved at once, R24), so quitting before *Continue* leaves a data file with no default IDE and the picker does not return; the first IDE is then used until one is chosen in Settings · The alternative (holding the IDE in memory until Continue) needs a second path for custom IDEs; this edge case is harmless · requirements R20
+- 2026-12-15 · C9 · *Browse for IDE…* in Settings adds the program and makes it the default; the Default IDE button shows the first IDE when none is chosen (what a click would open), and reads "Browse for IDE…" when there is no IDE · R17 only said "plus Browse for IDE…" and the design has no "none" text · requirements R17, design §4.7
+- 2026-12-15 · C9 · The Default IDE list is a `QMenu` of widget rows (icon + name, ✓, × on custom IDEs only) opened from the button; ↑/↓ + Enter choose (each row's action `triggered` is connected, and `hovered` marks the active row), the × is mouse-only · A `QComboBox` can't hold a × per item; plain menu actions can't be clicked twice over · design §4.7, settings_view.py
+- 2026-12-15 · C9 · Settings never touches Windows: *Start with Windows* is a signal that `app.py` turns into `apply_start_with_windows(enabled)` (exe path only when frozen), and a new hotkey goes through a `change_hotkey(text) -> bool` hook given to the panel (for now it logs, updates the tray tooltip and returns True; W2 registers it and returns False when taken) · Keeps `platform` calls and the frozen check in one place · architecture §5/§8, app.py
+- 2026-12-15 · C9 · The hotkey recorder reads Qt key events (Ctrl/Alt/Shift/Win + one key) and hands the text to `hotkey.parse_hotkey`; invalid → "Use Ctrl or Alt…" and nothing changes; the hook says no → "That shortcut is in use…"; Esc, or leaving the recorder, cancels; a modifier alone is ignored until a key follows · R18 · settings_view.py
+- 2026-12-15 · C9 · *Reset all settings* re-chooses the default IDE as the first IDE in the fixed order (VS Code comes first), restores On and Ctrl+Alt+P (through the same hook), keeps projects, custom IDEs and `notified_update`, and shows "Settings reset" under the Reset row · R27 · settings_view.py
+- 2026-12-15 · C9 · The Settings screen has no update line yet (`footer_update` and its Download link come with C10); the footer shows only "NavDeck v0.1.0" · C10 builds the update check · design §4.7
+- 2026-12-15 · C9 · Texts with "&" (an IDE called "my & editor") are shown with "&&" on buttons and radio buttons, or Qt eats the "&" as a shortcut marker · Found by a test · settings_view.py, ide_picker_view.py
+- 2026-12-15 · C9 · Link buttons get a 2 px transparent border at rest so the 2 px focus border no longer cuts their text (seen in a real-run capture of the picker) · theme.py, design §4.7
+- 2026-12-15 · C9 · Test fixtures `ides` and `launcher` moved from `test_panel.py` into `conftest.py`; `launcher` is no longer automatic, modules ask for it with `pytestmark = pytest.mark.usefixtures("launcher")` · The new test files need them too, and Ruff rejects importing fixtures · tests/conftest.py
+
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
 
-- 2026-12-11 · C8 · Not wired yet, by design: `n_hotkey_taken` (W2), `n_first_launch` (C9), `n_update` (C10); window material and live theme changes (W3) · Each needs what its own stage builds
+- 2026-12-11 · C8 · Not wired yet, by design: `n_hotkey_taken` (W2), `n_update` (C10) (`n_first_launch` was wired in C9); window material and live theme changes (W3) · Each needs what its own stage builds
+- 2026-12-15 · C9 · For W2: the `change_hotkey` hook in `app.py` always says yes. W2 must register the hotkey there (return False when taken, keep the old one) and also decide what *Reset all settings* does when the default hotkey is taken (`SettingsView._reset` ignores the answer for now) · The real registration is W2's
+- 2026-12-15 · C9 · For W1: IDE detection is still a stub, so on the real PC the first launch shows "No IDEs found" until W1; the picker's list, pre-selection (VS Code first) and Settings dropdown were checked with fake IDEs and with a Windows program added through Browse · W1 builds detection
+- 2026-12-15 · C9 · For W3: the Settings controls and picker radios use the theme's tokens only; check them in High Contrast with the real system colours (the toggle's On state swaps `text` and `surface`) · Seen in C9's renders
 - 2026-12-11 · C8 · For W3: in High Contrast the menu highlight is invisible (`hover_overlay` is `transparent`) · Seen again in C8's menu renders; check with the real system colours
 - 2026-12-10 · C5 · For W3: in High Contrast the search box (Window colour on a Window-coloured surface, no border at rest) has no visible edge until it is focused; check it with the real system colours · Seen in C5's High Contrast render; the design gives the search box no rest border
 

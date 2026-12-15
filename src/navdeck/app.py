@@ -1,7 +1,8 @@
 """Start-up and wiring for NavDeck: a tray app with one panel (architecture §8).
 
 It makes sure only one copy runs, sets up logging, loads your projects, and connects the tray
-icon to the panel. The hotkey, start with Windows and first launch come in later stages.
+icon to the panel. On the very first start it shows the IDE picker. The real hotkey and
+start with Windows come in W2.
 """
 
 import getpass
@@ -87,6 +88,13 @@ def answer_second_copies(server: QLocalServer, show_panel: Callable[[], None]) -
     server.newConnection.connect(answer)
 
 
+def apply_start_with_windows(enabled: bool) -> None:
+    """Make Windows' start-up list match the setting. Only the installed NavDeck.exe can be in
+    it; when running from source nothing is written (the platform layer logs that)."""
+    exe_path = Path(sys.executable) if getattr(sys, "frozen", False) else None
+    platform.set_start_with_windows(enabled, exe_path)
+
+
 def main() -> int:
     """Start NavDeck, run until "Quit NavDeck" is chosen, and return the exit code."""
     # Ctrl+C in the terminal ends NavDeck at once. Python's own handling would never get a turn
@@ -111,19 +119,39 @@ def main() -> int:
     loaded = store.load()  # a missing or broken file simply gives an empty project list
     theme = build_theme(platform.get_appearance())
 
-    panel = Panel(store, theme, platform.detect_ides())
     tray = Tray(theme, store.settings.hotkey)
+
+    def change_hotkey(hotkey: str) -> bool:
+        """Settings asks to use a new hotkey. W2 registers it with Windows here and returns
+        False when another app has it; for now nothing is registered."""
+        log.info("hotkey changed to %s (Windows registration comes in W2)", hotkey)
+        tray.set_hotkey(hotkey)
+        return True
+
+    panel = Panel(store, theme, platform.detect_ides(), change_hotkey)
     panel.notify.connect(tray.notify)
     tray.clicked.connect(panel.show_or_hide)
     tray.open_requested.connect(panel.show_panel)
     tray.add_requested.connect(panel.show_panel)
     tray.add_requested.connect(panel.ask_for_folder)  # after the panel is up
-    tray.settings_requested.connect(panel.show_panel)  # C9 adds the Settings screen
+    tray.settings_requested.connect(panel.show_settings)
+    panel.settings_view.start_with_windows_changed.connect(apply_start_with_windows)
     tray.quit_requested.connect(app.quit)
     answer_second_copies(server, panel.show_panel)
     tray.show()
     if loaded.was_broken:
         tray.notify(COPY["n_data_broken"])
+    if loaded.first_launch:
+        # R20: the picker comes first; the hint and Start with Windows follow its Continue/Skip.
+        def finish_first_launch() -> None:
+            apply_start_with_windows(store.settings.start_with_windows)
+            tray.notify(COPY["n_first_launch"].format(hotkey=store.settings.hotkey))
+
+        panel.first_launch_done.connect(finish_first_launch)
+        panel.show_ide_picker()
+        panel.show_panel()
+    else:
+        apply_start_with_windows(store.settings.start_with_windows)  # registry matches the setting
     log.info("NavDeck started: %d project(s), data in %s", len(store.projects), data_folder)
 
     code = app.exec()  # runs the event loop; returns only on "Quit NavDeck"

@@ -11,7 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from navdeck.models import Appearance, IdeInfo
+from navdeck import ide_launcher
+from navdeck import platform_support as platform
+from navdeck.models import Appearance, IdeInfo, make_ide_id
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # Qt tests run without opening real windows
 
@@ -102,3 +104,42 @@ def data_folder(tmp_path: Path) -> Path:
 def still(fake_platform):
     """Windows' "Show animations" off: nothing slides or fades, tiles flip at once."""
     fake_platform.appearance.animations = False
+
+
+class FakeLauncher:
+    """Stands in for ide_launcher.launch: records what would have been started."""
+
+    def __init__(self):
+        self.calls: list[tuple[str, str]] = []  # (IDE name, folder)
+        self.works = True  # False = act as if the IDE can't be started
+
+    def __call__(self, ide: IdeInfo, folder: str) -> bool:
+        self.calls.append((ide.name, folder))
+        return self.works
+
+
+@pytest.fixture
+def launcher(monkeypatch, fake_platform) -> FakeLauncher:
+    """Replace launching and the platform calls the panel makes. Test modules that open the panel
+    ask for it with `pytestmark = pytest.mark.usefixtures("launcher")`."""
+    fake = FakeLauncher()
+    monkeypatch.setattr(ide_launcher, "launch", fake)
+    monkeypatch.setattr(platform, "detect_ides", fake_platform.detect_ides)
+    monkeypatch.setattr(platform, "open_in_file_manager", fake_platform.open_in_file_manager)
+    return fake
+
+
+@pytest.fixture
+def ides(fake_platform, data_folder) -> list[IdeInfo]:
+    """VS Code and PyCharm as files that exist, so NavDeck counts them as installed."""
+    found = []
+    for file_name, name, kind in [
+        ("Code.exe", "VS Code", "vscode"),
+        ("pycharm64.exe", "PyCharm 2026.2", "pycharm"),
+    ]:
+        exe = data_folder / "ides" / file_name
+        exe.parent.mkdir(exist_ok=True)
+        exe.write_bytes(b"")
+        found.append(IdeInfo(make_ide_id(str(exe)), name, kind, str(exe)))
+    fake_platform.ides = found
+    return found

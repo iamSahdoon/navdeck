@@ -269,7 +269,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - A toggle on the Settings screen, on by default (see R01). Changing it applies immediately and is saved.
 
 ### R17 — Settings: Default IDE
-- A dropdown listing all detected and custom IDEs (custom ones with a × to remove), plus *Browse for IDE…*. Changing it applies immediately and is saved.
+- A dropdown listing all detected and custom IDEs (custom ones with a × to remove), plus *Browse for IDE…*. Changing it applies immediately and is saved. *Browse for IDE…* adds the program as a custom IDE and makes it the default (decided 2026-12-15, C9).
 
 ### R18 — Settings: Hotkey
 **Behaviour**
@@ -309,6 +309,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
   - Several IDEs → VS Code pre-selected, else the first by the fixed order (newest version first).
   - One IDE → shown pre-selected.
   - None → "No IDEs found", *Browse for IDE…* and *Skip for now*. Skipping means opening a project later shows "No IDE found. Choose one in Settings."
+- The picker stays until *Continue* or *Skip for now* (decided 2026-12-15, C9): hiding the panel and opening it again shows it again, the tray's *Settings* only opens the panel, and no project can be added meanwhile. *Browse for IDE…* saves the custom IDE at once, so quitting before *Continue* leaves a data file and the picker is not shown at the next start (the default IDE is then unset and the first IDE is used until one is chosen in Settings).
 - After *Continue* (or *Skip for now*): the Project screen's empty state ("Add your first project", a one-line explanation, an *Add project* button and the hotkey tip), and one notification: "NavDeck is running in your tray. Press Ctrl+Alt+P to open it."
 - Start with Windows is turned on at this point (installed app only).
 
@@ -323,6 +324,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - Enter → open the highlighted tile (or flip it if missing). Menu key / Shift+F10 → right-click menu for the highlighted tile.
 - **Esc order:** (1) flip back a flipped tile; (2) clear non-empty search text; (3) hide the panel.
 - On the Settings and IDE picker screens: Tab moves between controls; Esc on Settings returns to the Project screen.
+- Details (decided 2026-12-15, C9): Settings opens with the keyboard on its first control (the picker on the chosen IDE); Esc while the hotkey recorder is recording only cancels the recording; a panel hidden while on Settings opens on the Project screen next time (the first-launch picker is kept until finished). The Default IDE list opens with Space or Alt+↓ on its button; ↑/↓ then Enter choose an IDE (the × on a custom IDE is mouse-only).
 - Details (decided 2026-12-10, C5): the highlight shows on the first tile while the search box has text (R15), and wherever the arrow keys put it; with an empty search box and the cursor in it, no tile is highlighted. ← / → go to the previous / next tile and continue on the row above / below. ↓ with no tile right below (unfinished last row) goes to the last tile. ↑ from the top row returns to the search box (the first match is highlighted again if there is search text).
 
 **Acceptance criteria**

@@ -34,7 +34,7 @@ All in `src/navdeck/`.
 | `panel.py` | yes | **The panel window.** Frameless, always-on-top window; header; search box; screen switching (Project / Settings / IDE picker); empty and no-results states; Undo bar; message pop-up (small strip above the panel); positioning near the tray; show/hide animation; Esc order; acrylic via the platform layer. |
 | `tile_grid.py` | yes | **Tiles and the grid.** The tile widget (states, pin on hover, label pill, IDE icon, missing look, flip), the seamless 3-column grid, 2-D keyboard navigation, and building the right-click menu. |
 | `ide_picker_view.py` | yes | **First-launch IDE picker screen.** |
-| `settings_view.py` | yes | **Settings screen.** Toggle, default IDE dropdown (with custom-IDE ×), hotkey recorder, reset, version/update footer. |
+| `settings_view.py` | yes | **Settings screen.** Toggle, default IDE dropdown (with custom-IDE ×), hotkey recorder, reset, version/update footer. It never touches Windows: `start_with_windows_changed` is a signal, and a new hotkey goes through the `change_hotkey(text) -> bool` hook that `app.py` gives the panel (W2 registers it there; False = taken). |
 | `platform_support/` | — | **All OS-specific code** (see §5). |
 
 13 small modules + the platform folder. *Why not fewer:* each file stays short enough for a beginner to read in one sitting. *Why not more:* every module above has a real, separate job.
@@ -125,8 +125,8 @@ A test (`tests/test_platform_contract.py`) checks that both `windows.py` and `un
 9. Create `Panel` (with `TileGrid`, `SettingsView`, `IdePickerView`) and `Tray`; connect signals (§9).
 10. Start the hotkey: `platform.start_hotkey(settings.hotkey, panel.toggle)`; if False → `tray.notify(n_hotkey_taken)`.
 11. If the data file was broken → `tray.notify(n_data_broken)`.
-12. If first launch → `panel.show_ide_picker()`. After *Continue*/*Skip*: save, `set_start_with_windows(True, exe)` (frozen only), show empty state, `tray.notify(n_first_launch)`.
-13. Otherwise apply `set_start_with_windows(settings.start_with_windows, exe)` so the registry matches the setting.
+12. If first launch → `panel.show_ide_picker()` and `panel.show_panel()`. After *Continue*/*Skip* the panel saves the default IDE (the data file now exists), shows the empty state and emits `first_launch_done`; `app.py` then calls `apply_start_with_windows(settings.start_with_windows)` and `tray.notify(n_first_launch)`.
+13. Otherwise apply `apply_start_with_windows(settings.start_with_windows)` so the registry matches the setting. (`apply_start_with_windows(enabled)` passes `sys.executable` when frozen and `None` from source to `platform.set_start_with_windows`; Settings' toggle and *Reset* reach it through `SettingsView.start_with_windows_changed`.)
 14. Start the update-check timer.
 15. `app.exec()` — the event loop runs until *Quit NavDeck*.
 

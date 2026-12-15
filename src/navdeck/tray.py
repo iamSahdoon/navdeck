@@ -23,6 +23,7 @@ COPY = {
     "tray_quit": "Quit NavDeck",
     "tray_tooltip": "NavDeck — {hotkey}",
     "title": "NavDeck",  # the title of every notification
+    "n_first_launch": "NavDeck is running in your tray. Press {hotkey} to open it.",
     "n_data_broken": (
         "Your NavDeck data couldn't be read, so NavDeck started fresh. "
         "The old file was kept in the NavDeck data folder."
@@ -42,7 +43,7 @@ class Tray(QSystemTrayIcon):
     def __init__(self, theme: dict, hotkey: str):
         """Build the icon, tooltip and menu. Call show() to put it in the tray."""
         super().__init__(QIcon(str(TRAY_ICON)))
-        self.setToolTip(COPY["tray_tooltip"].format(hotkey=hotkey))
+        self.set_hotkey(hotkey)
         self.menu = QMenu()
         self.menu.setObjectName("trayMenu")
         self.menu.setStyleSheet(style_sheet(theme))
@@ -53,6 +54,10 @@ class Tray(QSystemTrayIcon):
         self.menu.addAction(COPY["tray_quit"], self.quit_requested.emit)
         self.setContextMenu(self.menu)  # Windows shows it on right-click
         self.activated.connect(self._on_activated)
+
+    def set_hotkey(self, hotkey: str) -> None:
+        """Show the current hotkey in the tooltip (also when the user changes it in Settings)."""
+        self.setToolTip(COPY["tray_tooltip"].format(hotkey=hotkey))
 
     def notify(self, text: str) -> None:
         """Show a Windows notification titled "NavDeck"."""

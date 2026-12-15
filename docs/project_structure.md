@@ -51,7 +51,7 @@ navdeck/                              ← repository root (folder on your PC, pr
 │           ├── windows.py            ← the ONLY place for winreg/ctypes
 │           └── unsupported.py        ← safe fallback for other operating systems
 ├── tests/
-│   ├── conftest.py                   ← offscreen Qt setting (S0) + shared fixtures: temp data folder, fake platform (C4)
+│   ├── conftest.py                   ← offscreen Qt setting (S0) + shared fixtures: temp data folder, fake platform (C4), `ides` and `launcher` (C9)
 │   ├── test_project_store.py         ← add/remove/undo/pin/label/locate/saved IDE/settings, safe save, broken file
 │   ├── test_sorting.py               ← pinned → others → missing, A→Z
 │   ├── test_search.py                ← contains, case-insensitive, order kept

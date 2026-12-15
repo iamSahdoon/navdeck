@@ -9,10 +9,12 @@ state button, drag-and-drop), pinned, labelled and removed (with Undo) here: the
 store, which saves at once, and then redraws the grid from the store.
 A click opens a project in an IDE (ide_launcher decides which one and starts it). Folders are
 checked every time the panel shows and again on click; a missing one is never opened.
-Copy and look: design system §4, §9.
+It also switches between three screens: the project screen, Settings (gear, ← Back, the tray's
+*Settings*) and the first-launch IDE picker. Copy and look: design system §4, §9.
 """
 
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QPoint, QRect, QSize, Qt, QTimer, Signal
@@ -33,8 +35,10 @@ from PySide6.QtWidgets import (
 from navdeck import ide_launcher
 from navdeck import platform_support as platform
 from navdeck.folder_check import FolderChecker, find_missing
+from navdeck.ide_picker_view import IdePickerView
 from navdeck.models import IdeInfo, Project
 from navdeck.project_store import ProjectStore
+from navdeck.settings_view import SettingsView
 from navdeck.theme import MOTION, SIZES, SLIDE_DISTANCE, style_sheet
 from navdeck.tile_grid import IN, OUT, Glide, TileGrid, colored_icon, to_qcolor
 
@@ -45,6 +49,9 @@ UNDO_NAME_WIDTH = 280  # the longest the name in "<name> removed" may get before
 # Every text the panel shows, under its key from the design system (§9).
 COPY = {
     "title": "NavDeck",
+    "settings_title": "Settings",
+    "settings_back_tooltip": "Back",
+    "picker_title": "Choose your default IDE",
     "btn_add_tooltip": "Add project",
     "btn_settings_tooltip": "Settings",
     "btn_hide_tooltip": "Hide NavDeck",
@@ -70,6 +77,19 @@ COPY = {
     "n_no_ide": "No IDE found. Choose one in Settings.",
     "n_launch_failed": "Couldn't open {name} in {ide}. Try Open with, or check the IDE.",
 }
+
+
+# The screens the panel can show, and the title each one has in the header.
+SCREEN_TITLES = {
+    "project": COPY["title"],
+    "settings": COPY["settings_title"],
+    "picker": COPY["picker_title"],
+}
+
+
+def _accept_any_hotkey(hotkey: str) -> bool:
+    """The default for Panel's change_hotkey: every hotkey works (tests and stand-alone use)."""
+    return True
 
 
 # One step "towards the taskbar" for each edge it can be on: (x, y).
@@ -209,13 +229,20 @@ class Panel(QWidget):
     """The panel window: header (title, +, gear, ×), search box, and the project grid."""
 
     notify = Signal(str)  # a notification text; app.py decides where it appears
+    first_launch_done = Signal()  # the IDE picker was finished (Continue or Skip), R20
 
     def __init__(
-        self, store: ProjectStore, theme: dict, detected_ides: list[IdeInfo] | None = None
+        self,
+        store: ProjectStore,
+        theme: dict,
+        detected_ides: list[IdeInfo] | None = None,
+        change_hotkey: Callable[[str], bool] = _accept_any_hotkey,
     ):
         """Build the panel for the store's projects, coloured by the theme.
 
         `detected_ides` is what platform.detect_ides() found; custom IDEs come from the store.
+        `change_hotkey(text)` is the app's hook for a new hotkey: it returns False when the
+        hotkey can't be used (Settings then keeps the old one).
         """
         # Tool: no taskbar button. Frameless: no title bar. On top: stays over the IDEs.
         flags = (
@@ -241,6 +268,8 @@ class Panel(QWidget):
         self.setStyleSheet(style_sheet(theme))
         self.setAcceptDrops(True)  # folders dragged from File Explorer are added (R05)
         self.removed_project: Project | None = None  # the latest removal, while Undo is possible
+        self.current_screen = "project"  # "project", "settings" or "picker" (not `screen`: that
+        # name already belongs to QWidget)
 
         self.search = SearchBox()
         self.search.setPlaceholderText(COPY["search_placeholder"])
@@ -258,6 +287,10 @@ class Panel(QWidget):
         self.no_results = self._build_no_results()
         self.undo_bar = self._build_undo_bar()
         self.message = MessagePopup(self, theme)
+        self.settings_view = SettingsView(
+            store, theme, self._ides, self.pick_ide_exe, change_hotkey
+        )
+        self.picker = IdePickerView()
         self.undo_timer = QTimer(self)
         self.undo_timer.setSingleShot(True)
         self.undo_timer.setInterval(UNDO_MS)
@@ -279,6 +312,8 @@ class Panel(QWidget):
         content_layout.addWidget(self.grid)
         content_layout.addWidget(self.empty_state)
         content_layout.addWidget(self.no_results)
+        content_layout.addWidget(self.settings_view)
+        content_layout.addWidget(self.picker)
 
         layout = QVBoxLayout(self)
         border = SIZES["hairline_width"]
@@ -303,16 +338,22 @@ class Panel(QWidget):
         self.grid.remove_requested.connect(self.remove_project)
         self.add_button.clicked.connect(self.ask_for_folder)
         self.empty_button.clicked.connect(self.ask_for_folder)
+        self.settings_button.clicked.connect(self.show_settings)
+        self.back_button.clicked.connect(lambda: self._show_screen("project"))
+        self.picker.browse_requested.connect(self._browse_from_picker)
+        self.picker.finished.connect(self._picker_finished)
 
-        self.refresh()
+        self._show_screen("project")  # hides the two other screens
         self.search.setFocus()  # R03: the search box has focus when the panel shows
 
     # --- Building the parts -----------------------------------------------------------------
 
     def _build_header(self) -> QWidget:
-        """Return the header row: "NavDeck" on the left; +, gear and × on the right."""
-        title = QLabel(COPY["title"])
-        title.setObjectName("title")
+        """Return the header row: ← (Settings only) and the title on the left; +, gear and × on
+        the right. The title and the buttons shown change with the screen."""
+        self.title_label = QLabel(COPY["title"])
+        self.title_label.setObjectName("title")
+        self.back_button = self._header_button("arrow-left", COPY["settings_back_tooltip"])
         self.add_button = self._header_button("add", COPY["btn_add_tooltip"])
         self.settings_button = self._header_button("settings", COPY["btn_settings_tooltip"])
         self.hide_button = self._header_button("dismiss", COPY["btn_hide_tooltip"])
@@ -323,7 +364,8 @@ class Panel(QWidget):
         row = QHBoxLayout(header)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(2)
-        row.addWidget(title)
+        row.addWidget(self.back_button)
+        row.addWidget(self.title_label)
         row.addStretch()
         row.addWidget(self.add_button)
         row.addWidget(self.settings_button)
@@ -411,14 +453,16 @@ class Panel(QWidget):
     # --- Showing projects -------------------------------------------------------------------
 
     def refresh(self) -> None:
-        """Show the projects matching the search: the grid, the empty state or "no results"."""
+        """Show the projects matching the search: the grid, the empty state or "no results".
+        (On the Settings and picker screens none of the three is shown.)"""
         query = self.search.text().strip()
         projects = self.store.search(query, self.missing_ids)  # missing ones go last (R07)
         has_projects = bool(self.store.projects)
+        on_projects = self.current_screen == "project"
         self.grid.show_projects(projects, self.missing_ids)
-        self.grid.setVisible(bool(projects))
-        self.empty_state.setVisible(not has_projects)
-        self.no_results.setVisible(has_projects and not projects)
+        self.grid.setVisible(on_projects and bool(projects))
+        self.empty_state.setVisible(on_projects and not has_projects)
+        self.no_results.setVisible(on_projects and has_projects and not projects)
         self.no_results_label.setText(COPY["no_results"].format(query=query))
         self.empty_tip.setText(COPY["empty_tip"].format(hotkey=self.store.settings.hotkey))
         # R15: while there is search text, the first match is highlighted so Enter opens it.
@@ -450,6 +494,64 @@ class Panel(QWidget):
                 height = self._content_height()
         self._place(height)
 
+    # --- Screens: projects, Settings, IDE picker (R20, R21) ------------------------------------
+
+    def _show_screen(self, name: str) -> None:
+        """Switch to the "project", "settings" or "picker" screen: its title, header buttons and
+        content. The window changes height to fit."""
+        self.current_screen = name
+        self.title_label.setText(SCREEN_TITLES[name])
+        self.back_button.setVisible(name == "settings")
+        self.add_button.setVisible(name == "project")
+        self.settings_button.setVisible(name == "project")
+        self.search.setVisible(name == "project")
+        self.settings_view.setVisible(name == "settings")
+        self.picker.setVisible(name == "picker")
+        self.refresh()  # shows the grid, empty state or "no results" on the project screen
+        if self.isVisible():
+            self._focus_current()
+
+    def _focus_current(self) -> None:
+        """Put the keyboard where this screen starts: the search box, the first setting or the
+        chosen IDE."""
+        if self.current_screen == "settings":
+            self.settings_view.focus_first()
+        elif self.current_screen == "picker":
+            self.picker.focus_first()
+        else:
+            self.search.setFocus()
+
+    def show_settings(self) -> None:
+        """Open the Settings screen (the gear, or the tray's Settings). While the first-launch
+        picker is waiting for a choice, only the panel opens."""
+        self.show_panel()
+        if self.current_screen != "picker":
+            self.settings_view.refresh()
+            self._show_screen("settings")
+
+    def show_ide_picker(self) -> None:
+        """First launch (R20): show the picker with the IDEs found and the first one chosen."""
+        self._fill_picker(None)
+        self._show_screen("picker")
+
+    def _fill_picker(self, selected_id: str | None) -> None:
+        """Fill the picker's list from the IDEs usable now."""
+        self.picker.set_ides(self._ides(), selected_id)
+
+    def _browse_from_picker(self) -> None:
+        """The picker's "Browse for IDE…": add the program and choose it."""
+        ide = self.pick_ide_exe()
+        if ide is not None:
+            self._fill_picker(ide.id)
+            self._fit_height()
+
+    def _picker_finished(self, ide_id: str | None) -> None:
+        """Continue or Skip: save the default IDE (this creates the data file, so it is no longer
+        a first launch), show the empty state, and let the app finish the first launch."""
+        self.store.set_default_ide(ide_id)
+        self._show_screen("project")
+        self.first_launch_done.emit()
+
     # --- Showing and hiding the window (R02, R03) -------------------------------------------
 
     def is_open(self) -> bool:
@@ -464,13 +566,15 @@ class Panel(QWidget):
             self.screen_of_panel = (
                 QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
             )
+            if self.current_screen == "settings":  # like the search, Settings isn't kept
+                self._show_screen("project")  # (the picker stays until it is finished)
             if self.isVisible():  # it was still sliding away: turn round
                 self._fit_height()
             else:
                 self.glide.position = 0.0
                 self._fit_height()
                 self.show()  # showEvent sorts the grid again and checks the folders
-            self.search.setFocus()
+            self._focus_current()
             self._glide_to(1, MOTION["panel_show"], OUT)
         self.raise_()
         self.activateWindow()
@@ -554,7 +658,7 @@ class Panel(QWidget):
 
     def ask_for_folder(self) -> None:
         """Open Windows' folder picker and add the chosen folder (nothing if cancelled)."""
-        if QApplication.activeModalWidget() is not None:
+        if self.current_screen == "picker" or QApplication.activeModalWidget() is not None:
             return  # a picker is already open (the tray menu still works while one is up)
         folder = QFileDialog.getExistingDirectory(self)
         if folder:
@@ -563,6 +667,10 @@ class Panel(QWidget):
     def add_folders(self, folders: list[str]) -> None:
         """Add folders as projects. A folder that is already in NavDeck isn't added again:
         its tile is highlighted and the message pop-up says so."""
+        if self.current_screen == "picker":
+            return  # the first launch comes first: choose an IDE, then add projects
+        if self.current_screen == "settings":
+            self._show_screen("project")  # so the new tile can be seen
         added = None
         duplicate = None
         for folder in folders:
@@ -708,16 +816,24 @@ class Panel(QWidget):
             return COPY[notice].format(default=default, other=ide.name)
         return COPY["n_opening"].format(name=project.name, ide=ide.name)
 
-    def browse_for_ide(self, project_id: str) -> None:
-        """ "Browse for IDE…": remember the chosen program, then open the project in it once."""
+    def pick_ide_exe(self) -> IdeInfo | None:
+        """Ask for an IDE program with Windows' file picker, remember it as a custom IDE and
+        return it. None if the user cancelled."""
         start_folder = os.environ.get("ProgramFiles", "")
         exe_path, _ = QFileDialog.getOpenFileName(self, "", start_folder, COPY["browse_filter"])
         if not exe_path:
-            return
+            return None
         custom = self.store.add_custom_ide(exe_path)
         for ide in self._ides():
             if ide.id == custom.exe_path:  # a custom IDE's path is also its id
-                self.open_project(project_id, ide)
+                return ide
+        return None
+
+    def browse_for_ide(self, project_id: str) -> None:
+        """ "Browse for IDE…": remember the chosen program, then open the project in it once."""
+        ide = self.pick_ide_exe()
+        if ide is not None:
+            self.open_project(project_id, ide)
 
     def _ides(self) -> list[IdeInfo]:
         """Every IDE that can be started now, in the fixed order."""
@@ -812,9 +928,12 @@ class Panel(QWidget):
         self.search.setFocus()
 
     def keyPressEvent(self, event) -> None:
-        """Esc flips a tile back, then clears the search, then hides the panel (R21)."""
+        """Esc: on Settings it goes back; on the project screen it flips a tile back, then clears
+        the search, then hides the panel (R21)."""
         if event.key() == Qt.Key.Key_Escape:
-            if self.grid.flipped_tile is not None:
+            if self.current_screen == "settings":
+                self._show_screen("project")
+            elif self.grid.flipped_tile is not None:
                 self.grid.flip_back()
             elif self.search.text():
                 self._clear_search()

@@ -351,7 +351,7 @@ QLineEdit:focus {{
 }}
 #linkButton {{
     background: transparent;
-    border: none;
+    border: {SIZES["focus_width"]}px solid transparent;  /* room for the focus border */
     padding: 2px 4px;
 }}
 #linkButton:hover {{
@@ -408,6 +408,75 @@ QMenu::item:pressed {{
 }}
 #undoBar {{
     background: {theme["undo_bar_bg"]};
+}}
+/* Settings screen (design §4.7): rows with a hairline under them, square 1 px controls. */
+#settingsRow {{
+    border: none;
+    border-bottom: {hairline};
+}}
+#toggle, #dropdown {{
+    background: transparent;
+    border: {hairline};
+    padding: 5px 14px;
+}}
+#dropdown {{
+    text-align: left;
+    padding: 5px 8px;
+}}
+#dropdown::menu-indicator {{
+    right: 8px;
+}}
+#toggle:hover, #dropdown:hover {{
+    background: {theme["hover_overlay"]};
+}}
+#toggle:pressed, #dropdown:pressed {{
+    background: {theme["pressed_overlay"]};
+}}
+#toggle:checked {{
+    background: {theme["text"]};
+    color: {theme["surface"]};
+}}
+#toggle:focus, #dropdown:focus {{
+    border: {focus};
+}}
+#ideRow:hover, #ideRow[active="true"] {{
+    background: {theme["hover_overlay"]};
+}}
+#ideChoice {{
+    background: transparent;
+    border: none;
+    text-align: left;
+    padding: 0px 8px 0px 12px;
+}}
+#ideChoice:focus {{
+    background: {theme["hover_overlay"]};
+}}
+/* IDE picker (design §4.6): a bordered list of 36 px radio rows. */
+#pickerList {{
+    border: {hairline};
+}}
+QRadioButton {{
+    padding-left: 12px;
+    spacing: 10px;
+}}
+QRadioButton:hover {{
+    background: {theme["hover_overlay"]};
+}}
+QRadioButton:focus {{
+    background: {theme["hover_overlay"]};
+    border: {focus};
+}}
+QRadioButton::indicator {{
+    width: 14px;
+    height: 14px;
+    border: 1px solid {theme["text"]};
+    border-radius: 8px;
+    background: transparent;
+}}
+QRadioButton::indicator:checked {{
+    background: qradialgradient(cx: 0.5, cy: 0.5, radius: 0.5, fx: 0.5, fy: 0.5,
+        stop: 0 {theme["text"]}, stop: 0.5 {theme["text"]},
+        stop: 0.55 transparent, stop: 1 transparent);
 }}
 QMenu::separator {{
     height: {SIZES["hairline_width"]}px;
