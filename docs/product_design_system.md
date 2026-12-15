@@ -206,7 +206,7 @@ Decided 2026-12-11 (C7): the buttons are shown at full strength (only the missin
 │ NavDeck opens projects in this IDE.              │
 │ You can change it later in Settings.             │
 │ ┌──────────────────────────────────────────────┐ │
-│ │ ◉ [icon] Visual Studio Code                   │ │  radio list, 36 per row
+│ │ ◉ [icon] VS Code                              │ │  radio list, 36 per row
 │ │ ○ [icon] IntelliJ IDEA Ultimate 2026.2        │ │
 │ │ ○ [icon] PyCharm Community 2026.3             │ │
 │ └──────────────────────────────────────────────┘ │
@@ -215,6 +215,7 @@ Decided 2026-12-11 (C7): the buttons are shown at full strength (only the missin
 ```
 - None found: list replaced by "No IDEs found. Browse for your IDE, or skip for now." and buttons *Browse for IDE…* and *Skip for now* (Continue hidden).
 - Decided 2026-12-15 (C9): the screen stays until *Continue* or *Skip for now*, also when the panel is hidden and opened again; the header shows only its title and × (the title is the screen's "Choose your default IDE"). Rows are 36 px radio buttons with the IDE's icon (20 px) and a 1 px `hairline` frame around the list; the radio is a ring with a dot. *Browse for IDE…* adds the program as a custom IDE (saved at once) and selects it. Nothing is added to the project list from this screen (the + button, the tray's *Add project…* and drops do nothing until it is finished).
+- Decided 2026-12-15 (W1): VS Code is named "VS Code" here too, as in every notification. Row spacing: the ring starts **12 px** from the list's outer edge, **8 px** to the icon (20 px), **8 px** to the name; a name too long for the row is cut with "…" (full name in its tooltip), keeping at least 12 px free on the right. Every row has a 2 px transparent border at rest, so the 2 px focus border moves nothing.
 
 ### 4.7 Settings screen
 ```
@@ -233,6 +234,7 @@ Decided 2026-12-11 (C7): the buttons are shown at full strength (only the missin
 - Recorder: shows the current hotkey; click → shows "Press your shortcut…"; Esc cancels recording. Messages appear under it in `small`.
 - Toggle, dropdown and buttons are square, 1 px `hairline` border, `hover_overlay` on hover.
 - Decided 2026-12-15 (C9): the toggle is a button reading *On* or *Off*; *On* is filled with `text` and its words are in `surface`. The recorder shows the hotkey as stored (`Ctrl+Alt+P`, no spaces around the +) and *Reset to Ctrl+Alt+P* is a link right-aligned under it, the message line (`small`, right-aligned) below that. "Settings reset" is a `small` line under the Reset row, gone the next time Settings opens. The dropdown button shows the default IDE's icon and name (cut with "…" when long, the full name in its tooltip); with none chosen it shows the first IDE (what a click would open), and with no IDE at all it reads *Browse for IDE…*. Its list is a menu of rows: icon, name, a ✓ on the current one and a × on custom IDEs only (tooltip "Remove `<ide>`"), then a line and *Browse for IDE…* (which makes the browsed IDE the default). ↑/↓ move a `hover_overlay` highlight down the list and Enter chooses; the × is mouse-only. Rows are 30 px; the list is as wide as the button (260).
+- Spacing (decided 2026-12-15, W1; the same rule as the menus, §4.9). **Dropdown button:** the icon starts **12 px** from the button's left edge, **8 px** to the name, and the ▾ (Fluent `chevron-right` turned down, drawn 16 px, about 10 × 5) ends **13 px** from the right edge; the name is cut with "…" at 192 px, leaving at least 9 px before the ▾; height unchanged (29). On focus the padding shrinks by the 1 px the 2 px border takes, so nothing moves. *Why it is drawn by NavDeck:* Qt's own ▾ can't be moved by a style sheet without Qt then ignoring the button's padding (found in W1). **List:** icons 12 px from the menu's edge, names at 36 px; *Browse for IDE…* starts at 36 px too; the ✓ and × columns are 24 px wide with the 16 px icon centred, the ✓ ending 13 px from the edge; when any custom IDE is listed every row keeps an (empty) × column, so all ✓s line up. **Icon gap:** Qt always leaves 4 px between a button's icon and its text, so icons get 4 transparent pixels on their right (8 px in total). Toggle, recorder and *Reset* centre their text and keep the C9 padding (checked in W1: even at rest, hover and focus). A name too long for 260 px makes the list wider (Qt menus grow to fit; real IDE names fit).
 - Decided 2026-12-15 (C9): every link button (*Clear search*, *Undo*, *Browse for IDE…*, *Reset to …*) has a 2 px transparent border at rest, so its keyboard focus border no longer cuts the text.
 
 ### 4.8 Tray menu

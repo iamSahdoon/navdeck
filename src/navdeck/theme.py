@@ -400,6 +400,10 @@ QMenu::right-arrow {{
 QMenu#trayMenu::item {{
     padding-right: 12px;
 }}
+/* The Default IDE list: "Browse for IDE…" starts where the IDE names do (12 + 16 + 8 = 36). */
+QMenu#ideMenu::item {{
+    padding-left: 35px;
+}}
 QMenu::item:selected {{
     background: {theme["hover_overlay"]};
 }}
@@ -419,12 +423,14 @@ QMenu::item:pressed {{
     border: {hairline};
     padding: 5px 14px;
 }}
+/* Dropdown (design §4.7): with the 1 px border the icon starts 12 px from the edge; on the right
+   there is room for the ▾ that DropdownButton paints 13 px from the edge. */
 #dropdown {{
     text-align: left;
-    padding: 5px 8px;
+    padding: 5px 31px 5px 11px;
 }}
-#dropdown::menu-indicator {{
-    right: 8px;
+#dropdown:focus {{
+    padding: 4px 30px 4px 10px;  /* the 2 px focus border takes 1 px more: nothing moves */
 }}
 #toggle:hover, #dropdown:hover {{
     background: {theme["hover_overlay"]};
@@ -446,7 +452,7 @@ QMenu::item:pressed {{
     background: transparent;
     border: none;
     text-align: left;
-    padding: 0px 8px 0px 12px;
+    padding: 0px 8px 0px 11px;  /* + the menu's 1 px border: icons 12 px from its edge */
 }}
 #ideChoice:focus {{
     background: {theme["hover_overlay"]};
@@ -456,8 +462,9 @@ QMenu::item:pressed {{
     border: {hairline};
 }}
 QRadioButton {{
-    padding-left: 12px;
-    spacing: 10px;
+    border: {SIZES["focus_width"]}px solid transparent;  /* room for the focus border */
+    padding-left: 9px;  /* + this border and the list's 1 px frame: the ring starts 12 px in */
+    spacing: 8px;
 }}
 QRadioButton:hover {{
     background: {theme["hover_overlay"]};

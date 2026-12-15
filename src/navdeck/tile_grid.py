@@ -17,6 +17,7 @@ from PySide6.QtCore import (
     QObject,
     QPoint,
     QRectF,
+    QSize,
     Qt,
     QVariantAnimation,
     Signal,
@@ -34,6 +35,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QApplication,
     QFileIconProvider,
     QFrame,
@@ -57,6 +59,8 @@ OUT = QEasingCurve.Type.OutCubic  # "ease-out": quick at first, then settles
 IN = QEasingCurve.Type.InCubic  # "ease-in": the reverse, for things leaving
 
 ICONS_FOLDER = Path(__file__).resolve().parents[2] / "assets" / "icons"  # Fluent icons (MIT)
+ICON_TEXT_GAP = 8  # between an icon and its text on buttons and menu rows (design §4.7, §4.9)
+QT_ICON_TEXT_GAP = 4  # what Qt itself leaves there; it can't be changed
 
 # The texts on a missing tile, under their keys from the design system (§9; the two "_name"
 # texts are what a screen reader says for the buttons, §8).
@@ -168,6 +172,24 @@ def picture_of(widget: QWidget) -> QPixmap:
 def ide_icon(exe_path: str) -> QIcon:
     """The IDE's own icon, read from its .exe (a generic icon if the file is gone)."""
     return QFileIconProvider().icon(QFileInfo(exe_path))
+
+
+def set_spaced_icon(button: QAbstractButton, icon: QIcon, size: int) -> None:
+    """Show a size × size icon on the button with the design's 8 px gap before its text.
+
+    Qt always leaves 4 px between a button's icon and its text, and no style-sheet rule changes
+    that; so the icon's picture gets 4 empty pixels on its right (design §4.7)."""
+    extra = ICON_TEXT_GAP - QT_ICON_TEXT_GAP
+    picture = icon.pixmap(size)  # already sharp for the screen's scaling
+    ratio = picture.devicePixelRatio()
+    wide = QPixmap(round((size + extra) * ratio), round(size * ratio))
+    wide.setDevicePixelRatio(ratio)
+    wide.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(wide)
+    painter.drawPixmap(0, 0, picture)
+    painter.end()
+    button.setIcon(QIcon(wide))
+    button.setIconSize(QSize(size + extra, size))
 
 
 def ide_pixmap(exe_path: str, size: int) -> QPixmap:

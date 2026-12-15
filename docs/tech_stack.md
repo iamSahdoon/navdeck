@@ -114,6 +114,7 @@ pip install -e ".[dev]"         # NavDeck in editable mode + dev tools
 | Accent colour | Qt `QPalette` Accent role (Qt reads it from Windows) |
 | Start with Windows | Registry `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `NavDeck` |
 | Installed programs | Registry `HKCU`/`HKLM` `...\Windows\CurrentVersion\Uninstall\*` (`DisplayName`, `DisplayVersion`, `InstallLocation`, `DisplayIcon`) |
+| IDE versions outside that list (JetBrains Toolbox) | `product-info.json` in the IDE's install folder (`version`), read with `json` |
 | Open folder in Explorer | `os.startfile(folder)` |
 
 ## 7. Threads — kept to a minimum

@@ -5,7 +5,7 @@ button. When there is no IDE it says so and offers Browse and Skip instead. It d
 it announces the choice with `finished`, and the panel saves it.
 """
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 
 from navdeck.models import IdeInfo
 from navdeck.theme import SIZES
-from navdeck.tile_grid import ide_icon
+from navdeck.tile_grid import ide_icon, set_spaced_icon
 
 COPY = {
     "picker_body": "NavDeck opens projects in this IDE. You can change it later in Settings.",
@@ -29,6 +29,9 @@ COPY = {
 }
 
 ROW_HEIGHT = 36  # one radio row (design §4.6)
+# Room for a name: the panel's inside width minus the list's frame (2), the 63 px before the
+# text (frame, focus-border room, 9 padding, ring 16, 8, icon 20, 8) and 15 after it.
+TEXT_ROOM = SIZES["panel_width"] - 2 * SIZES["panel_padding"] - 80
 
 
 class IdePickerView(QWidget):
@@ -84,12 +87,17 @@ class IdePickerView(QWidget):
             radio.deleteLater()
         self.radios = []
         for ide in ides:
-            radio = QRadioButton(ide.name.replace("&", "&&"))  # "&&" shows one "&"
-            radio.setIcon(ide_icon(ide.exe_path))
-            radio.setIconSize(QSize(20, 20))
+            radio = QRadioButton()
+            set_spaced_icon(radio, ide_icon(ide.exe_path), 20)
             radio.setFixedHeight(ROW_HEIGHT)
             radio.setChecked(ide.id == selected_id)
             self.list_layout.addWidget(radio)
+            radio.ensurePolished()  # measure with the style sheet's font, not the default
+            metrics = radio.fontMetrics()
+            shown = metrics.elidedText(ide.name, Qt.TextElideMode.ElideRight, TEXT_ROOM)
+            radio.setText(shown.replace("&", "&&"))  # "&&" shows one "&"
+            if shown != ide.name:
+                radio.setToolTip(ide.name)  # the full name, when it was cut
             self.radios.append((radio, ide.id))
         if self.radios and not any(radio.isChecked() for radio, _ide_id in self.radios):
             self.radios[0][0].setChecked(True)

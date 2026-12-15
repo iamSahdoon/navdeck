@@ -48,6 +48,17 @@ def test_a_single_ide_is_shown_chosen(qtbot, fake_platform, data_folder, ides):
     assert panel.picker.selected_id() == ides[1].id
 
 
+def test_a_very_long_ide_name_is_cut_in_the_picker(qtbot, fake_platform, data_folder, ides):
+    ides[0].name = "IntelliJ IDEA Ultimate 2026.2.1 Early Access Preview Build 262.9437.185"
+    panel = shown_picker(qtbot, fake_platform, data_folder, ides)
+    long_radio, short_radio = (radio for radio, _ in panel.picker.radios)
+    assert long_radio.text().endswith("…")
+    assert long_radio.toolTip() == ides[0].name  # the full name
+    assert short_radio.text() == "PyCharm 2026.2"
+    assert short_radio.toolTip() == ""
+    assert panel.width() == 420  # the panel did not grow
+
+
 def test_continue_saves_the_default_ide_and_shows_the_empty_state(
     qtbot, fake_platform, data_folder, ides
 ):

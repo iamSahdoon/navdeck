@@ -236,6 +236,11 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - Given two IntelliJ IDEA versions, then both are listed and the newer one is pre-selected where NavDeck chooses automatically.
 - When the user browses to `notepad++.exe`, then "notepad++" appears in every IDE list and survives a restart.
 
+**Decided 2026-12-15 (W1)**
+- Names: VS Code and Cursor are listed as "VS Code" and "Cursor" (they update in place, so there is one of each; their version only sorts). JetBrains IDEs and Android Studio show the edition and version **as JetBrains writes them**: "IntelliJ IDEA 2026.2.1", "IntelliJ IDEA Community 2025.2", "PyCharm Professional 2024.3.5" ("Community Edition" is shortened to "Community"). Recent IntelliJ IDEA and PyCharm are one product and carry no edition word, so none is added.
+- The same program found several times (both registry views, an old entry left by an update, a known folder) is listed once, with the newest version.
+- Re-detection after a missing saved/default IDE (and when no IDE was found) runs in the panel's open flow (C7); `app.py` detects once at start.
+
 ### R13 — Open with (one-time)
 **Behaviour**
 - Right-click → *Open with ▸* lists every detected and custom IDE (name + icon), with a tick on the IDE this project would use now, then a separator and *Browse for IDE…*.
