@@ -1,8 +1,8 @@
 """Start-up and wiring for NavDeck: a tray app with one panel (architecture §8).
 
-It makes sure only one copy runs, sets up logging, loads your projects, and connects the tray
-icon to the panel. On the very first start it shows the IDE picker. The real hotkey and
-start with Windows come in W2.
+It makes sure only one copy runs, sets up logging, loads your projects, connects the tray
+icon to the panel and registers the global hotkey. On the very first start it shows the IDE
+picker.
 """
 
 import getpass
@@ -95,6 +95,15 @@ def apply_start_with_windows(enabled: bool) -> None:
     platform.set_start_with_windows(enabled, exe_path)
 
 
+def switch_hotkey(new: str, old: str, on_pressed: Callable[[], None]) -> bool:
+    """Register a new global hotkey (R18). If another app has it, register the old one again so
+    it keeps working, and return False."""
+    if platform.start_hotkey(new, on_pressed):
+        return True
+    platform.start_hotkey(old, on_pressed)
+    return False
+
+
 def main() -> int:
     """Start NavDeck, run until "Quit NavDeck" is chosen, and return the exit code."""
     # Ctrl+C in the terminal ends NavDeck at once. Python's own handling would never get a turn
@@ -122,9 +131,9 @@ def main() -> int:
     tray = Tray(theme, store.settings.hotkey)
 
     def change_hotkey(hotkey: str) -> bool:
-        """Settings asks to use a new hotkey. W2 registers it with Windows here and returns
-        False when another app has it; for now nothing is registered."""
-        log.info("hotkey changed to %s (Windows registration comes in W2)", hotkey)
+        """Settings asks to use a new hotkey: False when another app has it (the old one stays)."""
+        if not switch_hotkey(hotkey, store.settings.hotkey, panel.toggle):
+            return False
         tray.set_hotkey(hotkey)
         return True
 
@@ -139,6 +148,9 @@ def main() -> int:
     tray.quit_requested.connect(app.quit)
     answer_second_copies(server, panel.show_panel)
     tray.show()
+    if not platform.start_hotkey(store.settings.hotkey, panel.toggle):  # R04: one notice a start
+        hotkey_taken = COPY["n_hotkey_taken"].format(hotkey=store.settings.hotkey)
+        tray.notify(hotkey_taken, click_opens_settings=True)
     if loaded.was_broken:
         tray.notify(COPY["n_data_broken"])
     if loaded.first_launch:
@@ -155,6 +167,7 @@ def main() -> int:
     log.info("NavDeck started: %d project(s), data in %s", len(store.projects), data_folder)
 
     code = app.exec()  # runs the event loop; returns only on "Quit NavDeck"
+    platform.stop_hotkey()
     tray.hide()  # otherwise Windows keeps a dead icon until the mouse moves over it
     log.info("NavDeck quit")
     return code

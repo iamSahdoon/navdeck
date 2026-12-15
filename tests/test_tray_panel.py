@@ -300,3 +300,55 @@ def test_menu_icons_keep_clear_of_the_menu_edge(qtbot, fake_platform):
 
     assert not any(has_ink(x) for x in range(2, 9))  # clear space before the icon
     assert any(has_ink(x) for x in range(10, 28))  # then the icon itself
+
+
+# --- The global hotkey (W2) ----------------------------------------------------------------------
+
+
+def test_switch_hotkey_keeps_the_old_one_when_the_new_one_is_taken(monkeypatch, fake_platform):
+    monkeypatch.setattr(navdeck_app.platform, "start_hotkey", fake_platform.start_hotkey)
+    press = []
+
+    def on_pressed():
+        press.append(1)
+
+    assert navdeck_app.switch_hotkey("Ctrl+Shift+K", "Ctrl+Alt+P", on_pressed) is True
+    assert fake_platform.hotkey == "Ctrl+Shift+K"
+
+    taken = {"Ctrl+Alt+O"}
+    free = fake_platform.start_hotkey
+    monkeypatch.setattr(
+        navdeck_app.platform,
+        "start_hotkey",
+        lambda hotkey, callback: hotkey not in taken and free(hotkey, callback),
+    )
+    assert navdeck_app.switch_hotkey("Ctrl+Alt+O", "Ctrl+Shift+K", on_pressed) is False
+    assert fake_platform.hotkey == "Ctrl+Shift+K"  # registered again: still works
+    fake_platform.on_hotkey()
+    assert press == [1]
+
+
+def test_only_the_hotkey_clash_notification_opens_settings_when_clicked(qtbot, fake_platform):
+    tray = Tray(build_theme(fake_platform.get_appearance()), "Ctrl+Alt+P")
+    tray.showMessage = lambda *_: None  # no real notification during tests
+    tray.notify("Ctrl+Alt+P is used by another app.", click_opens_settings=True)
+    with qtbot.waitSignal(tray.settings_requested, timeout=100):
+        tray.messageClicked.emit()
+    tray.notify("Opening pearl-pdf in VS Code…")
+    with qtbot.assertNotEmitted(tray.settings_requested):
+        tray.messageClicked.emit()
+
+
+def test_the_hotkey_while_recording_ends_recording_and_keeps_the_panel(
+    qtbot, fake_platform, data_folder, still
+):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    panel.show_settings()
+    recorder = panel.settings_view.recorder
+    recorder.setFocus()
+    recorder.click()
+    assert recorder.recording
+    panel.toggle()  # Windows gave the current hotkey to NavDeck instead of the recorder
+    assert panel.isVisible()
+    assert not recorder.recording
+    assert recorder.text() == "Ctrl+Alt+P"

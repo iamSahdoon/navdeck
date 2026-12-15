@@ -426,13 +426,15 @@ class SettingsView(QWidget):
     # --- Reset all settings (R27) -----------------------------------------------------------
 
     def _reset(self) -> None:
-        """Restore the three settings at once, without asking. Projects and custom IDEs stay."""
+        """Restore the three settings at once, without asking. Projects and custom IDEs stay.
+        If another app has Ctrl+Alt+P, the current hotkey stays, with the "in use" line."""
+        old_hotkey = self.store.settings.hotkey
         self.store.reset_settings()
+        self.store.set_hotkey(old_hotkey)  # becomes Ctrl+Alt+P below, if Windows lets us have it
         ides = self.get_ides()
         self.store.set_default_ide(ides[0].id if ides else None)  # "re-chosen by the fixed order"
         self.start_with_windows_changed.emit(True)
-        # Whether the default hotkey could be taken is for W2 to report (n_hotkey_taken).
-        self.change_hotkey(DEFAULT_HOTKEY)
         self.refresh()
+        self._hotkey_recorded(DEFAULT_HOTKEY)
         self.reset_message.setText(COPY["set_reset_done"])
         self.reset_message.setVisible(True)

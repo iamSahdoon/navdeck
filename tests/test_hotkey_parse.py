@@ -2,7 +2,7 @@
 
 import pytest
 
-from navdeck.hotkey import format_hotkey, is_valid_hotkey, parse_hotkey
+from navdeck.hotkey import format_hotkey, is_valid_hotkey, parse_hotkey, windows_codes
 
 # parametrize runs the test once per row below (like it.each in Vitest).
 VALID_HOTKEYS = ["Ctrl+Alt+P", "Ctrl+Shift+K", "Alt+F1", "Ctrl+9", "Alt+F12", "Ctrl+Alt+Shift+Z"]
@@ -53,3 +53,25 @@ def test_parse_then_format_tidies_the_text():
     """Parsing messy text and formatting it gives the standard form saved in the data file."""
     modifiers, key = parse_hotkey("SHIFT+ctrl+k")
     assert format_hotkey(modifiers, key) == "Ctrl+Shift+K"
+
+
+@pytest.mark.parametrize(
+    ("text", "codes"),
+    [
+        ("Ctrl+Alt+P", (0x0003, 0x50)),  # MOD_CONTROL | MOD_ALT, the key code of P
+        ("ctrl + alt + p", (0x0003, 0x50)),
+        ("Ctrl+Shift+K", (0x0006, 0x4B)),
+        ("Alt+9", (0x0001, 0x39)),
+        ("Ctrl+F", (0x0002, 0x46)),  # the letter F, not an F-key
+        ("Alt+F1", (0x0001, 0x70)),
+        ("Ctrl+Alt+Shift+F12", (0x0007, 0x7B)),
+    ],
+)
+def test_windows_codes_give_the_modifier_flags_and_key_code(text, codes):
+    """The numbers RegisterHotKey expects (W2)."""
+    assert windows_codes(text) == codes
+
+
+@pytest.mark.parametrize("text", INVALID_HOTKEYS)
+def test_windows_codes_refuse_a_hotkey_that_is_not_allowed(text):
+    assert windows_codes(text) is None
