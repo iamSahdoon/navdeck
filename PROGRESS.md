@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**W1 — Windows IDE detection** · Local (Windows) · Opus · branch `claude/w1-ide-detection`
+**W2 — Global hotkey, start with Windows, Explorer** · Local (Windows) · Opus · branch `claude/w2-hotkey-startup`
 
 ## Stages
 
@@ -24,8 +24,8 @@ All stages run **locally (Windows)**.
 | C6 | Managing projects in the panel | Sonnet | Done — 2026-12-10 · branch `claude/c6-manage-projects`, PR [#7](https://github.com/iamSahdoon/navdeck/pull/7), merged |
 | C7 | Opening projects, IDE menus and missing folders | Sonnet | Done — 2026-12-11 · branch `claude/c7-open-projects`, PR [#8](https://github.com/iamSahdoon/navdeck/pull/8), merged |
 | C8 | Tray, positioning, motion, single copy, notifications | Opus | Done — 2026-12-11 · branch `claude/c8-tray-panel`, PR [#9](https://github.com/iamSahdoon/navdeck/pull/9), merged |
-| C9 | IDE picker, Settings and first launch | Sonnet | Done — 2026-12-15 · branch `claude/c9-settings-first-launch` (PR link is added to this row in W1) |
-| W1 | Windows IDE detection | Opus | Not started |
+| C9 | IDE picker, Settings and first launch | Sonnet | Done — 2026-12-15 · branch `claude/c9-settings-first-launch`, PR [#10](https://github.com/iamSahdoon/navdeck/pull/10), merged |
+| W1 | Windows IDE detection | Opus | Done — 2026-12-15 · branch `claude/w1-ide-detection` (PR link is added to this row in W2) |
 | W2 | Global hotkey, start with Windows, Explorer | Opus | Not started |
 | W3 | Native Windows look | Opus | Not started |
 | C10 | Update check | Sonnet | Not started |
@@ -121,13 +121,19 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-15 · C9 · Texts with "&" (an IDE called "my & editor") are shown with "&&" on buttons and radio buttons, or Qt eats the "&" as a shortcut marker · Found by a test · settings_view.py, ide_picker_view.py
 - 2026-12-15 · C9 · Link buttons get a 2 px transparent border at rest so the 2 px focus border no longer cuts their text (seen in a real-run capture of the picker) · theme.py, design §4.7
 - 2026-12-15 · C9 · Test fixtures `ides` and `launcher` moved from `test_panel.py` into `conftest.py`; `launcher` is no longer automatic, modules ask for it with `pytestmark = pytest.mark.usefixtures("launcher")` · The new test files need them too, and Ruff rejects importing fixtures · tests/conftest.py
+- 2026-12-15 · W1 · The text handling of detection (`exe_from_uninstall_entry`, `make_detected_ide`, `remove_duplicates`) lives in `ide_launcher.py`; `windows.py` only reads the registry, the known folders and `product-info.json` · Tested with sample registry data on any computer; `winreg` stays in one file · architecture §2/§3/§5
+- 2026-12-15 · W1 · IDE names: "VS Code" and "Cursor" without version (they update in place; the version only sorts); JetBrains IDEs and Android Studio with edition and version as JetBrains writes them ("IntelliJ IDEA 2026.2.1", "PyCharm Community 2025.1"); no "Ultimate"/"Professional" is added where JetBrains doesn't write it (IntelliJ IDEA and PyCharm are one product since 2025) · The picker wireframe said "Visual Studio Code" but every notification (R10) says "VS Code"; one name everywhere · requirements R12, design §4.6
+- 2026-12-15 · W1 · An Uninstall entry's program is its `DisplayIcon`, else `InstallLocation` + the IDE's exe when the name mentions the IDE; folder finds (Toolbox) take their version from `product-info.json`; the same exe found more than once is listed once with the newest version (this PC has a stale "Cursor 0.45.14" entry beside "Cursor (User) 3.18.9") · Seen in the real registry · architecture §5
+- 2026-12-15 · W1 · Re-detection after a "not found" open stays in `Panel.open_project` (C7; tested); `app.py` keeps detecting once at start. Nothing new was wired in `app.py` · The panel runs the open flow and holds the IDE list; a second path through `app.py` would add a signal for nothing · requirements R12, architecture §9
+- 2026-12-15 · W1 · Old JetBrains Toolbox 1.x installs (`%LOCALAPPDATA%\JetBrains\Toolbox\apps\…`) are not searched, only the folders architecture §5 lists (Toolbox 2.x uses `%LOCALAPPDATA%\Programs`) · Doc scope; old layout names folders by build codes · architecture §5
+- 2026-12-15 · W1 · Settings spacing (Sabique's C9 report): the Default IDE button now has its icon 12 px from the left edge, 8 px to the name, ▾ ending 13 px from the right, the same in the focus state; the list's icons at 12, names and *Browse for IDE…* at 36, ✓ ending 13 px from the right and every ✓ in one column; picker rows ring at 12, 8 px to the icon, 8 px to the name, long names cut with "…". Two Qt limits needed small code: Qt ignores a menu button's padding once its ▾ is styled, so `DropdownButton` paints its own ▾ (Fluent chevron); and Qt's icon-to-text gap is a fixed 4 px, so icons get 4 transparent pixels (`set_spaced_icon`) · Measured pixel by pixel in renders · design §4.6/§4.7
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
 
 - 2026-12-11 · C8 · Not wired yet, by design: `n_hotkey_taken` (W2), `n_update` (C10) (`n_first_launch` was wired in C9); window material and live theme changes (W3) · Each needs what its own stage builds
 - 2026-12-15 · C9 · For W2: the `change_hotkey` hook in `app.py` always says yes. W2 must register the hotkey there (return False when taken, keep the old one) and also decide what *Reset all settings* does when the default hotkey is taken (`SettingsView._reset` ignores the answer for now) · The real registration is W2's
-- 2026-12-15 · C9 · For W1: IDE detection is still a stub, so on the real PC the first launch shows "No IDEs found" until W1; the picker's list, pre-selection (VS Code first) and Settings dropdown were checked with fake IDEs and with a Windows program added through Browse · W1 builds detection
+- 2026-12-15 · C9 · For W1: IDE detection is still a stub, so on the real PC the first launch shows "No IDEs found" until W1; the picker's list, pre-selection (VS Code first) and Settings dropdown were checked with fake IDEs and with a Windows program added through Browse · W1 builds detection (done in W1)
 - 2026-12-15 · C9 · For W3: the Settings controls and picker radios use the theme's tokens only; check them in High Contrast with the real system colours (the toggle's On state swaps `text` and `surface`) · Seen in C9's renders
 - 2026-12-11 · C8 · For W3: in High Contrast the menu highlight is invisible (`hover_overlay` is `transparent`) · Seen again in C8's menu renders; check with the real system colours
 - 2026-12-10 · C5 · For W3: in High Contrast the search box (Window colour on a Window-coloured surface, no border at rest) has no visible edge until it is focused; check it with the real system colours · Seen in C5's High Contrast render; the design gives the search box no rest border

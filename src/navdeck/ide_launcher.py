@@ -1,4 +1,5 @@
-"""IDEs: the ordered IDE list, choosing the IDE for a project, the launch command, and launching.
+"""IDEs: naming the IDEs Windows has, the ordered IDE list, choosing the IDE for a project, the
+launch command, and launching.
 
 Pure Python (no Qt). The rules come from docs/requirements.md R10-R12 and docs/architecture.md §9.
 The notice texts live in docs/product_design_system.md §9; this module only returns their keys.
@@ -28,14 +29,41 @@ NOTICE_SAVED_IDE_MISSING = "n_saved_ide_missing"
 NOTICE_DEFAULT_IDE_MISSING = "n_default_ide_missing"
 NOTICE_NO_IDE = "n_no_ide"
 
-# A missing IDE is no longer in the list, so its name comes from its exe file name.
-_NAMES_BY_EXE = {
-    "code.exe": "VS Code",
-    "cursor.exe": "Cursor",
-    "idea64.exe": "IntelliJ IDEA",
-    "pycharm64.exe": "PyCharm",
-    "studio64.exe": "Android Studio",
+# The program file of each IDE NavDeck detects, its kind, and the name shown for that kind.
+# A missing IDE is no longer in the list, so "was not found" notices also name it from here.
+_KINDS_BY_EXE = {
+    "code.exe": "vscode",
+    "cursor.exe": "cursor",
+    "idea64.exe": "intellij",
+    "pycharm64.exe": "pycharm",
+    "studio64.exe": "android_studio",
 }
+_PRODUCT_NAMES = {
+    "vscode": "VS Code",
+    "cursor": "Cursor",
+    "intellij": "IntelliJ IDEA",
+    "pycharm": "PyCharm",
+    "android_studio": "Android Studio",
+}
+# Where the program sits inside each IDE's install folder (the folder Windows' list may give).
+_EXE_IN_FOLDER = {
+    "vscode": "Code.exe",
+    "cursor": "Cursor.exe",
+    "intellij": r"bin\idea64.exe",
+    "pycharm": r"bin\pycharm64.exe",
+    "android_studio": r"bin\studio64.exe",
+}
+# Words in Windows' list that name each IDE ("Microsoft Visual Studio Code (User)", ...).
+_LISTED_AS = {
+    "vscode": "visual studio code",
+    "cursor": "cursor",
+    "intellij": "intellij idea",
+    "pycharm": "pycharm",
+    "android_studio": "android studio",
+}
+_EDITIONS = ["Community", "Ultimate", "Professional"]
+# A JetBrains-style version: a year, then one or two numbers ("2026.2", "2026.2.1").
+_YEAR_VERSION = re.compile(r"\b20\d\d\.\d+(?:\.\d+)?\b")
 
 
 def _version_key(ide: IdeInfo) -> tuple[int, ...]:
@@ -66,7 +94,60 @@ def usable_ides(detected: list[IdeInfo], custom: list[CustomIde]) -> list[IdeInf
 def ide_name_from_id(ide_id: str) -> str:
     """Return a short name for an IDE id, used in "was not found" notices when it is not listed."""
     file_name = PureWindowsPath(ide_id).name.lower()
-    return _NAMES_BY_EXE.get(file_name, PureWindowsPath(file_name).stem)
+    kind = _KINDS_BY_EXE.get(file_name)
+    return _PRODUCT_NAMES[kind] if kind else PureWindowsPath(file_name).stem
+
+
+# --- Naming what detection found (R12) ------------------------------------------------------
+# platform_support/windows.py reads Windows (registry, folders); these helpers only turn the text
+# it read into IdeInfo, so they can be tested with sample data on any computer.
+
+
+def exe_from_uninstall_entry(display_name: str, display_icon: str, install_location: str) -> str:
+    """Return the IDE program an entry of Windows' installed-programs list points to, or "".
+
+    The entry's icon is usually the program itself ("C:\\...\\Code.exe,0"); if it isn't, the
+    program is looked for in the install folder of the IDE the entry's name mentions.
+    """
+    icon = re.sub(r",\s*-?\d+$", "", display_icon.strip()).strip('"')  # drop ",0" and quotes
+    if PureWindowsPath(icon).name.lower() in _KINDS_BY_EXE:
+        return icon
+    if install_location:
+        for kind, words in _LISTED_AS.items():
+            if words in display_name.lower():
+                return str(PureWindowsPath(install_location.strip('"'), _EXE_IN_FOLDER[kind]))
+    return ""
+
+
+def make_detected_ide(exe_path: str, label: str, version: str) -> IdeInfo | None:
+    """Turn one find into an IdeInfo, or None if the program isn't an IDE NavDeck knows.
+
+    `label` is the text Windows' list or the install folder gives ("PyCharm Community Edition
+    2023.2", "IntelliJ IDEA Ultimate"); `version` is the version written beside it, if any.
+    """
+    kind = _KINDS_BY_EXE.get(PureWindowsPath(exe_path).name.lower())
+    if kind is None:
+        return None
+    product = _PRODUCT_NAMES[kind]
+    if kind in ("vscode", "cursor"):
+        # They update themselves in place, so there is only one of each; the version just sorts.
+        return IdeInfo(make_ide_id(exe_path), product, kind, exe_path, version)
+    # JetBrains IDEs (Android Studio too) can be installed side by side, so the name shows the
+    # edition and version, as JetBrains writes them, e.g. "IntelliJ IDEA Community 2025.2".
+    found = _YEAR_VERSION.search(label) or _YEAR_VERSION.search(version)
+    year_version = found.group() if found else ""
+    edition = next((word for word in _EDITIONS if word.lower() in label.lower()), "")
+    name = " ".join(part for part in [product, edition, year_version] if part)
+    return IdeInfo(make_ide_id(exe_path), name, kind, exe_path, year_version)
+
+
+def remove_duplicates(ides: list[IdeInfo]) -> list[IdeInfo]:
+    """Keep one IdeInfo per program. The same .exe is often found several times (both registry
+    views, an old entry left by an update, a known folder); the newest version wins."""
+    unique: dict[str, IdeInfo] = {}
+    for ide in sorted(ides, key=_version_key, reverse=True):
+        unique.setdefault(ide.id, ide)  # the first (newest) one stays
+    return list(unique.values())
 
 
 def choose_ide(

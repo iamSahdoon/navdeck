@@ -8,13 +8,16 @@ it announces "Start with Windows" changes with a signal, and asks the app (throu
 from collections.abc import Callable
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QAction, QIcon, QKeySequence
+from PySide6.QtGui import QAction, QIcon, QKeySequence, QTransform
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
     QMenu,
     QPushButton,
+    QStyle,
+    QStyleOptionButton,
+    QStylePainter,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -26,7 +29,7 @@ from navdeck.hotkey import format_hotkey, parse_hotkey
 from navdeck.models import DEFAULT_HOTKEY, IdeInfo
 from navdeck.project_store import ProjectStore
 from navdeck.theme import SIZES
-from navdeck.tile_grid import colored_icon, ide_icon
+from navdeck.tile_grid import colored_icon, ide_icon, set_spaced_icon
 
 COPY = {
     "set_startup": "Start with Windows",
@@ -48,6 +51,14 @@ COPY = {
 
 ROW_HEIGHT = 44  # a settings row (design §4.7)
 DROPDOWN_WIDTH = 260
+# Spacing inside the dropdown and its list (design §4.7): the icon starts 12 px from the left
+# edge with 8 px to the text; the ▾ and the list's ✓ end 13 px from the right edge.
+ARROW_SIZE = 16  # the drawn chevron is about 10 × 5 inside this square
+ARROW_INSET = 10  # from the square's right side to the button's edge: the chevron ends at 13
+# What is left for the name: 260 minus 36 before it (12 + icon 16 + gap 8) and 32 after it
+# (the ▾ and 9 px of space before it).
+DROPDOWN_TEXT_ROOM = DROPDOWN_WIDTH - 36 - 32
+COLUMN_WIDTH = 24  # the ✓ and × columns of the list; their 16 px icons sit in the middle
 # Keys that only change what "Ctrl+…" means; the shortcut is complete when another key comes.
 MODIFIER_KEYS = {
     Qt.Key.Key_Control,
@@ -118,31 +129,61 @@ class HotkeyRecorder(QPushButton):
         super().focusOutEvent(event)
 
 
+class DropdownButton(QPushButton):
+    """The Default IDE button: the current IDE's icon and name, and a ▾ that opens the list.
+
+    Qt draws its own ▾ where no style-sheet rule can move it, and once a rule moves it Qt ignores
+    the button's padding. So the button is drawn without Qt's ▾, and paints its own (design §4.7).
+    """
+
+    def __init__(self, theme: dict):
+        """Create the button; setMenu() gives it its list."""
+        super().__init__()
+        self.setObjectName("dropdown")
+        # Fluent's chevron points right; a quarter turn makes it point down.
+        right = colored_icon("chevron-right", theme["text"], ARROW_SIZE)
+        self.arrow = right.transformed(QTransform().rotate(90))
+        self.arrow.setDevicePixelRatio(right.devicePixelRatio())  # stay sharp when scaled
+
+    def paintEvent(self, event) -> None:
+        """Draw the button as usual but without Qt's ▾, then the chevron at the right."""
+        painter = QStylePainter(self)
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        option.features &= ~QStyleOptionButton.ButtonFeature.HasMenu  # no Qt ▾
+        painter.drawControl(QStyle.ControlElement.CE_PushButton, option)
+        x = self.width() - ARROW_INSET - ARROW_SIZE
+        painter.drawPixmap(x, (self.height() - ARROW_SIZE) // 2, self.arrow)
+
+
 class _IdeRow(QWidget):
     """One line of the Default IDE list: icon and name, a ✓ on the current one, and a × on a
-    custom IDE (a detected one can't be removed)."""
+    custom IDE (a detected one can't be removed). `remove_column` keeps the × column free on
+    the other rows too, so every ✓ lines up."""
 
     chosen = Signal()
     removed = Signal()
 
-    def __init__(self, ide: IdeInfo, ticked: bool, theme: dict):
+    def __init__(self, ide: IdeInfo, ticked: bool, theme: dict, remove_column: bool):
         """Build the row for this IDE."""
         super().__init__()
         self.setObjectName("ideRow")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)  # so the hover colour shows
         name = QPushButton(ide.name.replace("&", "&&"))  # "&&" shows one "&"
         name.setObjectName("ideChoice")
-        name.setIcon(ide_icon(ide.exe_path))
-        name.setIconSize(QSize(16, 16))
+        set_spaced_icon(name, ide_icon(ide.exe_path), 16)
         name.setFixedHeight(30)
         name.setCursor(Qt.CursorShape.PointingHandCursor)
         name.clicked.connect(self.chosen)
         tick = QLabel()
-        tick.setFixedWidth(16)
+        tick.setFixedWidth(COLUMN_WIDTH)
+        tick.setAlignment(Qt.AlignmentFlag.AlignCenter)
         if ticked:
             tick.setPixmap(colored_icon("checkmark", theme["text"], 16))
         row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 8, 0)
+        # The menu's 1 px border + 7 px + 4 px around the centred 16 px icon + the ✓'s own 1 px
+        # margin: the ✓ ends 13 px from the edge, like in the right-click menus.
+        row.setContentsMargins(0, 0, 7, 0)
         row.setSpacing(4)
         row.addWidget(name, stretch=1)
         row.addWidget(tick)
@@ -151,12 +192,14 @@ class _IdeRow(QWidget):
             remove.setObjectName("headerButton")
             remove.setIcon(colored_icon("dismiss", theme["text_secondary"], 16))
             remove.setIconSize(QSize(16, 16))
-            remove.setFixedSize(24, 24)
+            remove.setFixedSize(COLUMN_WIDTH, COLUMN_WIDTH)
             remove.setAutoRaise(True)
             remove.setToolTip(COPY["set_remove_custom_tooltip"].format(ide=ide.name))
             remove.setAccessibleName(remove.toolTip())
             remove.clicked.connect(self.removed)
             row.addWidget(remove)
+        elif remove_column:
+            row.addSpacing(COLUMN_WIDTH)  # an empty × column
 
 
 class SettingsView(QWidget):
@@ -187,11 +230,11 @@ class SettingsView(QWidget):
         self.toggle.setCheckable(True)
         self.toggle.setFixedWidth(72)
         self.toggle.setAccessibleName(COPY["set_startup"])
-        self.dropdown = QPushButton()
-        self.dropdown.setObjectName("dropdown")
+        self.dropdown = DropdownButton(theme)
         self.dropdown.setFixedWidth(DROPDOWN_WIDTH)
         self.dropdown.setAccessibleName(COPY["set_default_ide"])
         self.menu = QMenu(self)  # the list that drops down from the button
+        self.menu.setObjectName("ideMenu")
         self.dropdown.setMenu(self.menu)
         self.recorder = HotkeyRecorder()
         self.recorder.setAccessibleName(COPY["set_hotkey"])
@@ -303,9 +346,10 @@ class SettingsView(QWidget):
             self.dropdown.setText(COPY["menu_browse_ide"])
             self.dropdown.setToolTip("")
             return
-        room = DROPDOWN_WIDTH - 90  # what is left beside the padding, icon and arrow
-        self.dropdown.setIcon(ide_icon(ide.exe_path))
-        shown = self.dropdown.fontMetrics().elidedText(ide.name, Qt.TextElideMode.ElideRight, room)
+        set_spaced_icon(self.dropdown, ide_icon(ide.exe_path), 16)
+        self.dropdown.ensurePolished()  # measure with the style sheet's font, not the default
+        metrics = self.dropdown.fontMetrics()
+        shown = metrics.elidedText(ide.name, Qt.TextElideMode.ElideRight, DROPDOWN_TEXT_ROOM)
         self.dropdown.setText(shown.replace("&", "&&"))  # "&&" shows one "&"
         self.dropdown.setToolTip(ide.name)  # the full name, when it was cut
 
@@ -315,8 +359,10 @@ class SettingsView(QWidget):
         self.menu.clear()
         current = self._current_ide()
         ides = self.get_ides()
+        any_custom = any(ide.kind == "custom" for ide in ides)
         for ide in ides:
-            row = _IdeRow(ide, current is not None and ide.id == current.id, self.theme)
+            ticked = current is not None and ide.id == current.id
+            row = _IdeRow(ide, ticked, self.theme, remove_column=any_custom)
             row.chosen.connect(lambda ide=ide: self._choose_ide(ide))
             row.removed.connect(lambda ide=ide: self._remove_ide(ide))
             action = QWidgetAction(self.menu)

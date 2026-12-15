@@ -252,6 +252,29 @@ def test_only_custom_ides_have_a_remove_button(
     assert actions[-2].isSeparator()
 
 
+def test_every_tick_lines_up_when_a_custom_ide_is_listed(
+    qtbot, fake_platform, data_folder, ides, hook
+):
+    panel = settings_panel(qtbot, fake_platform, data_folder, ides, hook)
+    view = panel.settings_view
+    # Detected IDEs only: name and ✓ column, so the ✓ sits at the right edge.
+    assert [row.layout().count() for row in ide_rows(view)] == [2, 2]
+    exe = data_folder / "tools" / "zed.exe"
+    exe.parent.mkdir()
+    exe.write_bytes(b"")
+    panel.store.add_custom_ide(str(exe))
+    # With a custom IDE every row has a × column (empty on detected IDEs), so the ✓s line up.
+    assert [row.layout().count() for row in ide_rows(view)] == [3, 3, 3]
+
+
+def test_the_dropdown_icon_has_room_for_the_gap_before_the_name(
+    qtbot, fake_platform, data_folder, ides, hook
+):
+    view = settings_panel(qtbot, fake_platform, data_folder, ides, hook).settings_view
+    assert (view.dropdown.iconSize().width(), view.dropdown.iconSize().height()) == (20, 16)
+    assert not view.dropdown.grab().isNull()  # draws itself, with its own ▾
+
+
 def test_removing_a_custom_ide_forgets_it_and_falls_back(
     qtbot, fake_platform, data_folder, ides, hook
 ):
