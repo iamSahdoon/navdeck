@@ -2,7 +2,8 @@
 
 Pure Python (no Qt). Token names and values come from docs/product_design_system.md §2-3.
 The one rule that needs maths: on the accent surface, white text must reach a contrast of at
-least 4.5:1, so the accent is darkened step by step until it does (as Windows' Start does).
+least 4.5:1, so the accent is darkened step by step until it does (as Windows' Start does). The
+panel is a little see-through, so that holds even when a bright window shows through it.
 """
 
 from navdeck.models import LABEL_COMPLETED, LABEL_IN_PROGRESS, LABEL_LIVE, Appearance
@@ -11,6 +12,10 @@ MIN_CONTRAST = 4.5  # the smallest text contrast allowed anywhere (R28)
 WHITE = "#FFFFFF"
 DARKEN_STEP = 0.95  # each darkening step keeps 95% of every colour channel (5% darker)
 UNDO_BAR_DARKEN = 0.90  # the Undo bar is the surface darkened 10% (design system §4.4)
+# How much of the surface colour is painted over Windows' blur; the rest lets the window behind
+# show through (design system §2, Material).
+OPACITY_ACCENT_DARK = 0.80
+OPACITY_LIGHT = 0.81
 
 # The surface modes (design system §2). The "fallback" for other systems is the light mode.
 MODE_ACCENT = "accent"
@@ -210,13 +215,26 @@ def darken(color: str, factor: float) -> str:
     return _to_hex((int(red * factor), int(green * factor), int(blue * factor)))
 
 
-def darken_until_readable(accent: str) -> str:
+def show_through(surface: str, opacity: float, behind: str) -> str:
+    """The colour you see when `surface` is painted at `opacity` over the colour `behind`."""
+    mixed = (
+        round(top * opacity + under * (1 - opacity))
+        for top, under in zip(_to_rgb(surface), _to_rgb(behind), strict=True)
+    )
+    return _to_hex(tuple(mixed))
+
+
+def darken_until_readable(accent: str, opacity: float = 1.0) -> str:
     """Darken the accent step by step until white text on it reaches 4.5:1; return "#RRGGBB".
 
-    An accent that already passes comes back unchanged (in upper case).
+    The panel is see-through, so the worst case is a white window behind it: the test is made on
+    the accent shown through at `opacity` over white. An accent that already passes comes back
+    unchanged (in upper case).
     """
     red, green, blue = _to_rgb(accent)
-    while contrast_ratio(WHITE, _to_hex((red, green, blue))) < MIN_CONTRAST:
+    while contrast_ratio(WHITE, show_through(_to_hex((red, green, blue)), opacity, WHITE)) < (
+        MIN_CONTRAST
+    ):
         # int() rounds down, so every step is really darker; black always passes, so this ends.
         red = int(red * DARKEN_STEP)
         green = int(green * DARKEN_STEP)
@@ -254,14 +272,21 @@ def build_theme(appearance: Appearance) -> dict:
     """Return every colour token for the current Windows look, plus "mode", "surface_opacity",
     "animations" (False when Windows' "Show animations" is off) and "light_taskbar".
 
-    "surface_opacity" is how opaque the surface is drawn over acrylic: 0.94 (accent, dark) or
-    0.95 (light), and 1.0 (solid) when Transparency effects is off or High Contrast is on.
-    If acrylic itself fails, the panel draws solid anyway.
+    "surface_opacity" is how opaque the surface is drawn over Windows' blur: 0.80 (accent, dark)
+    or 0.81 (light), and 1.0 (solid) when Transparency effects is off or High Contrast is on.
+    If the blur itself fails, the panel draws solid anyway.
     """
     mode = pick_mode(appearance)
+    if mode == MODE_HIGH_CONTRAST or not appearance.transparency:
+        opacity = 1.0
+    elif mode == MODE_LIGHT:
+        opacity = OPACITY_LIGHT
+    else:
+        opacity = OPACITY_ACCENT_DARK
+
     if mode == MODE_ACCENT:
         theme = dict(_ACCENT_TOKENS)
-        theme["surface"] = darken_until_readable(appearance.accent)
+        theme["surface"] = darken_until_readable(appearance.accent, opacity)
     elif mode == MODE_DARK:
         theme = dict(_DARK_TOKENS)
     elif mode == MODE_LIGHT:
@@ -280,12 +305,7 @@ def build_theme(appearance: Appearance) -> dict:
     theme["mode"] = mode
     theme["light_taskbar"] = _light_taskbar(theme)
     theme["animations"] = appearance.animations
-    if mode == MODE_HIGH_CONTRAST or not appearance.transparency:
-        theme["surface_opacity"] = 1.0
-    elif mode == MODE_LIGHT:
-        theme["surface_opacity"] = 0.95
-    else:
-        theme["surface_opacity"] = 0.94
+    theme["surface_opacity"] = opacity
     return theme
 
 
@@ -294,7 +314,7 @@ def style_sheet(theme: dict) -> str:
 
     Holds the shared basics plus the rules for the panel's widgets (found by their object
     name, like "#title"); later stages add rules for their own widgets.
-    The panel paints its own surface (so acrylic can show through), so it isn't set here.
+    The panel paints its own surface (so Windows' blur can show through), so it isn't set here.
     """
     body_size, body_weight = TYPOGRAPHY["body"]
     title_size, title_weight = TYPOGRAPHY["title"]
@@ -386,6 +406,10 @@ QLineEdit:focus {{
     background: transparent;
     border: {SIZES["focus_width"]}px solid transparent;  /* room for the focus border */
     padding: 2px 4px;
+}}
+#linkButton[small="true"] {{
+    font-size: {small_size}px;  /* the footer's Download link matches the footer text */
+    font-weight: {small_weight};
 }}
 #linkButton:hover {{
     text-decoration: underline;

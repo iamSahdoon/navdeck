@@ -2,7 +2,7 @@
 
 This is the only file allowed to import winreg and ctypes. It finds the IDEs (W1), registers the
 global hotkey, starts NavDeck with Windows, opens File Explorer (W2), reads Windows' look and gives
-the panel acrylic and square corners (W3). Contract: base.py.
+the panel Windows' blur and square corners (W3). Contract: base.py.
 """
 
 import ctypes
@@ -63,12 +63,12 @@ _SYSTEM_COLORS = {
     "gray_text": 17,  # COLOR_GRAYTEXT
 }
 
-# Acrylic and corners. SetWindowCompositionAttribute is the call Windows' own shell uses for
-# acrylic; it isn't documented, so every step checks for failure and the panel can draw solid.
+# Blur and corners. SetWindowCompositionAttribute is the call Windows' own shell uses for blur;
+# it isn't documented, so every step checks for failure and the panel can draw solid. Plain blur
+# (not acrylic) shows a little of what is behind the panel (decided 2026-12-18, C10).
 _WCA_ACCENT_POLICY = 19
 _ACCENT_DISABLED = 0
-_ACCENT_ENABLE_ACRYLICBLURBEHIND = 4
-_ACRYLIC_TINT = 0x01000000  # #AABBGGRR: almost no tint of its own; the panel paints the surface
+_ACCENT_ENABLE_BLURBEHIND = 3
 _DWMWA_WINDOW_CORNER_PREFERENCE = 33  # Windows 11 only
 _DWMWCP_DONOTROUND = 1
 _WINDOWS_11_BUILD = 22000
@@ -269,15 +269,15 @@ def _system_colors() -> dict[str, str]:
 
 
 def apply_window_material(hwnd: int, translucent: bool) -> bool:
-    """Square corners, and acrylic behind the window when `translucent` (R19).
+    """Square corners, and Windows' blur behind the window when `translucent` (R19).
 
-    Returns True only if acrylic is now on; False (any failure, or not translucent) means the
+    Returns True only if the blur is now on; False (any failure, or not translucent) means the
     panel must draw its surface solid.
     """
     if sys.getwindowsversion().build >= _WINDOWS_11_BUILD:
         _square_corners(hwnd)
-    state = _ACCENT_ENABLE_ACRYLICBLURBEHIND if translucent else _ACCENT_DISABLED
-    policy = _AccentPolicy(state, 0, _ACRYLIC_TINT, 0)
+    state = _ACCENT_ENABLE_BLURBEHIND if translucent else _ACCENT_DISABLED
+    policy = _AccentPolicy(state, 0, 0, 0)  # no tint of its own: the panel paints the surface
     data = _CompositionData(
         _WCA_ACCENT_POLICY,
         ctypes.cast(ctypes.byref(policy), ctypes.c_void_p),
@@ -285,7 +285,7 @@ def apply_window_material(hwnd: int, translucent: bool) -> bool:
     )
     worked = _set_composition is not None and bool(_set_composition(hwnd, ctypes.byref(data)))
     if translucent and not worked:
-        log.warning("acrylic is not available; the panel is drawn solid")
+        log.warning("window blur is not available; the panel is drawn solid")
     return translucent and worked
 
 

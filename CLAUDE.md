@@ -4,7 +4,7 @@
 **Work as if you were 100 times more capable — and show it through simplicity: the simplest code that fully works; no unwanted complexity; simple, readable code is always better.** No speculative abstractions, no extra layers, no patterns "for later", no clever one-liners, no metaclasses, no deep inheritance, no unneeded libraries. Before writing code, ask: "Is there a simpler way that still works well?" — and use it. Do what regular small desktop apps do; add only what prevents real errors.
 
 ## 1. What NavDeck is
-A small Windows tray app (Python 3.14 + PySide6 6.12) for opening development projects quickly. A hotkey (Ctrl+Alt+P) or tray click opens a panel above the tray showing projects as a seamless 3-column grid of square tiles; one click opens a project in its IDE, always in a new window. The panel copies Windows' own flyout look (accent/dark/light, acrylic). Windows 10 21H2+ and 11; tested on Windows 10.
+A small Windows tray app (Python 3.14 + PySide6 6.12) for opening development projects quickly. A hotkey (Ctrl+Alt+P) or tray click opens a panel above the tray showing projects as a seamless 3-column grid of square tiles; one click opens a project in its IDE, always in a new window. The panel copies Windows' own flyout look (accent/dark/light, a light blur). Windows 10 21H2+ and 11; tested on Windows 10.
 Names: display **NavDeck**; repo, folder and package **navdeck** (`src/navdeck/`).
 
 The owner, Sabique, is an **absolute Python beginner** (knows JavaScript, React, Node, MongoDB, Vitest, Git). The goal is to **build NavDeck first**; once the app works, a final teaching walkthrough explains how it works (decided 2026-12-09). While building, don't stop to teach.

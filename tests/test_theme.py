@@ -16,6 +16,7 @@ from navdeck.theme import (
     darken,
     darken_until_readable,
     pick_mode,
+    show_through,
     style_sheet,
 )
 
@@ -55,9 +56,10 @@ def test_darkened_accent_reaches_the_minimum_contrast_with_white(accent):
 
 
 def test_readable_accents_stay_unchanged():
-    assert darken_until_readable(TEAL) == TEAL
     assert darken_until_readable(NEAR_BLACK) == NEAR_BLACK
     assert darken_until_readable("#1a2b3c") == "#1A2B3C"  # always returned in upper case
+    assert darken_until_readable(TEAL) == TEAL  # solid: white text already passes
+    assert darken_until_readable(TEAL, 0.80) != TEAL  # see-through: a white window lifts it
 
 
 def test_bright_accent_is_darkened_but_keeps_its_hue():
@@ -99,7 +101,7 @@ def test_light_mode_values():
     assert theme["hairline"] == "rgba(0,0,0,0.10)"
     assert theme["search_bg"] == "#FFFFFF"
     assert theme["focus_border"] == "#1A1A1A"
-    assert theme["surface_opacity"] == 0.95
+    assert theme["surface_opacity"] == 0.81
 
 
 def test_dark_mode_values():
@@ -107,12 +109,12 @@ def test_dark_mode_values():
     assert theme["surface"] == "#202020"
     assert theme["text"] == "#FFFFFF"
     assert theme["text_secondary"] == "rgba(255,255,255,0.75)"
-    assert theme["surface_opacity"] == 0.94
+    assert theme["surface_opacity"] == 0.80
 
 
 def test_accent_mode_uses_the_darkened_accent_with_white_text():
     theme = build_theme(accent_appearance(MUSTARD))
-    assert theme["surface"] == darken_until_readable(MUSTARD)
+    assert theme["surface"] == darken_until_readable(MUSTARD, theme["surface_opacity"])
     assert theme["text"] == "#FFFFFF"
     assert theme["text_secondary"] == "rgba(255,255,255,0.80)"
 
@@ -132,6 +134,36 @@ def test_accent_mode_uses_the_darkened_accent_with_white_text():
 def test_text_on_every_surface_reaches_the_minimum_contrast(appearance):
     theme = build_theme(appearance)
     assert contrast_ratio(theme["text"], theme["surface"]) >= 4.5
+
+
+def test_show_through_mixes_the_surface_with_what_is_behind():
+    assert show_through("#202020", 0.80, "#FFFFFF") == "#4D4D4D"  # 20% white lifts 32 to 77
+    assert show_through("#F3F3F3", 0.81, "#000000") == "#C5C5C5"  # 19% black lowers 243 to 197
+    assert show_through("#123456", 1.0, "#FFFFFF") == "#123456"  # solid: nothing shows
+
+
+@pytest.mark.parametrize(
+    "accent", [MUSTARD, TEAL, NEON_YELLOW, NEAR_BLACK, "#FFFFFF", "#00FFFF", "#FFC000"]
+)
+def test_accent_text_stays_readable_with_a_white_window_behind(accent):
+    theme = build_theme(accent_appearance(accent))
+    worst = show_through(theme["surface"], theme["surface_opacity"], "#FFFFFF")
+    assert contrast_ratio(theme["text"], worst) >= 4.5
+
+
+@pytest.mark.parametrize("dark_mode", [True, False])
+def test_dark_and_light_text_stays_readable_with_the_worst_window_behind(dark_mode):
+    theme = build_theme(Appearance(dark_mode=dark_mode, transparency=True))
+    # Dark text needs a dark window behind it to be at its worst; white text a white one.
+    worst_window = "#FFFFFF" if dark_mode else "#000000"
+    worst = show_through(theme["surface"], theme["surface_opacity"], worst_window)
+    assert contrast_ratio(theme["text"], worst) >= 4.5
+
+
+def test_solid_accent_is_not_darkened_more_than_needed():
+    # Transparency off draws the surface solid, so the old rule (white text on the surface) holds.
+    theme = build_theme(accent_appearance(TEAL, transparency=False))
+    assert theme["surface"] == TEAL
 
 
 def test_surface_is_solid_without_transparency_or_in_high_contrast():

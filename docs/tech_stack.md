@@ -73,7 +73,7 @@ pip install -e ".[dev]"         # NavDeck in editable mode + dev tools
 | `threading` | Runs small jobs in background threads. | Folder-exists checks with a 2 s limit. |
 | `urllib.request` | Makes HTTP requests. Like `fetch`. | Daily update check (no extra library needed). |
 | `winreg` *(Windows only)* | Reads the Windows registry (a built-in settings database). | Installed-programs list, accent-on-taskbar, light/dark, Transparency, startup entry. Used **only** in `platform_support/windows.py`. |
-| `ctypes` *(used on Windows only)* | Lets Python call functions inside Windows' own DLLs. | Global hotkey (`RegisterHotKey`), acrylic, square corners, High Contrast check. Used **only** in `platform_support/windows.py`. |
+| `ctypes` *(used on Windows only)* | Lets Python call functions inside Windows' own DLLs. | Global hotkey (`RegisterHotKey`), window blur, square corners, High Contrast check. Used **only** in `platform_support/windows.py`. |
 | `sys`, `platform` | Info about Python and the OS. | Choosing the platform module; Windows version. |
 
 ## 5. Which Qt parts we use
@@ -97,14 +97,14 @@ pip install -e ".[dev]"         # NavDeck in editable mode + dev tools
 
 ## 6. How Windows APIs are called (and why `ctypes`)
 
-- Some things only Windows can tell us or do: register a global hotkey, turn on acrylic, keep corners square, read the installed-programs list.
+- Some things only Windows can tell us or do: register a global hotkey, turn on the window blur, keep corners square, read the installed-programs list.
 - Python's built-in `ctypes` calls those Windows functions directly; `winreg` reads registry values. *Why not a library (e.g. pywin32)?* Each call is only a few lines with `ctypes`, so an extra dependency would add size and learning without benefit.
 - **Rule:** `winreg` and `ctypes` are imported **only** in `src/navdeck/platform_support/windows.py`. The rest of the app calls the small functions described in `architecture.md` → "Platform layer contract".
 
 | Need | Windows function / value |
 |---|---|
 | Global hotkey | `user32.RegisterHotKey` / `UnregisterHotKey`; `WM_HOTKEY` message |
-| Acrylic (Windows 10 and 11) | `user32.SetWindowCompositionAttribute` with acrylic accent policy (decided 2026-12-18, W3: one call for both; Windows 11's `DWMWA_SYSTEMBACKDROP_TYPE` doesn't draw behind Qt's see-through frameless window) |
+| Window blur (Windows 10 and 11) | `user32.SetWindowCompositionAttribute` with the plain blur accent policy `ACCENT_ENABLE_BLURBEHIND` (decided 2026-12-18, W3: one call for both; Windows 11's `DWMWA_SYSTEMBACKDROP_TYPE` doesn't draw behind Qt's see-through frameless window; C10: blur instead of acrylic, Sabique's choice) |
 | Square corners (Windows 11) | `DwmSetWindowAttribute(DWMWA_WINDOW_CORNER_PREFERENCE = do not round)` |
 | Accent on taskbar | Registry `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\ColorPrevalence` |
 | Light/dark | Registry `...\Personalize\SystemUsesLightTheme` (and Qt colour scheme) |

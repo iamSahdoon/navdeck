@@ -2,7 +2,8 @@
 
 It makes sure only one copy runs, sets up logging, loads your projects, connects the tray
 icon to the panel and registers the global hotkey. On the very first start it shows the IDE
-picker. It reads Windows' look and gives the panel and the tray a new theme when it changes.
+picker. It reads Windows' look and gives the panel and the tray a new theme when it changes,
+and starts the daily check for a newer release.
 """
 
 import getpass
@@ -25,6 +26,7 @@ from navdeck.panel import Panel
 from navdeck.project_store import ProjectStore, get_data_folder
 from navdeck.theme import build_theme
 from navdeck.tray import APP_ICON, COPY, Tray
+from navdeck.update_check import UpdateChecker
 
 log = logging.getLogger(__name__)
 
@@ -126,6 +128,14 @@ def update_look(panel: Panel, tray: Tray) -> None:
     tray.apply_theme(theme)
 
 
+def announce_update(version: str, store: ProjectStore, panel: Panel, tray: Tray) -> None:
+    """A newer NavDeck exists (R26): show the Settings line, and notify once per version."""
+    panel.settings_view.show_update(version)
+    if store.settings.notified_update != version:  # not again for a version already announced
+        store.set_notified_update(version)
+        tray.notify(COPY["n_update"].format(version=version))
+
+
 def main() -> int:
     """Start NavDeck, run until "Quit NavDeck" is chosen, and return the exit code."""
     # Ctrl+C in the terminal ends NavDeck at once. Python's own handling would never get a turn
@@ -187,6 +197,9 @@ def main() -> int:
         panel.show_panel()
     else:
         apply_start_with_windows(store.settings.start_with_windows)  # registry matches the setting
+    checker = UpdateChecker()
+    checker.update_available.connect(lambda version: announce_update(version, store, panel, tray))
+    checker.start()
     log.info("NavDeck started: %d project(s), data in %s", len(store.projects), data_folder)
 
     code = app.exec()  # runs the event loop; returns only on "Quit NavDeck"
