@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**W3 — Native Windows look** · Local (Windows) · Opus · branch `claude/w3-native-look`
+**C10 — Update check** · Local (Windows) · Sonnet · branch `claude/c10-update-check`
 
 ## Stages
 
@@ -26,8 +26,8 @@ All stages run **locally (Windows)**.
 | C8 | Tray, positioning, motion, single copy, notifications | Opus | Done — 2026-12-11 · branch `claude/c8-tray-panel`, PR [#9](https://github.com/iamSahdoon/navdeck/pull/9), merged |
 | C9 | IDE picker, Settings and first launch | Sonnet | Done — 2026-12-15 · branch `claude/c9-settings-first-launch`, PR [#10](https://github.com/iamSahdoon/navdeck/pull/10), merged |
 | W1 | Windows IDE detection | Opus | Done — 2026-12-15 · branch `claude/w1-ide-detection`, PR [#11](https://github.com/iamSahdoon/navdeck/pull/11), merged |
-| W2 | Global hotkey, start with Windows, Explorer | Opus | Done — 2026-12-16 · branch `claude/w2-hotkey-startup` (PR link is added to this row in W3) |
-| W3 | Native Windows look | Opus | Not started |
+| W2 | Global hotkey, start with Windows, Explorer | Opus | Done — 2026-12-16 · branch `claude/w2-hotkey-startup`, PR [#12](https://github.com/iamSahdoon/navdeck/pull/12), merged |
+| W3 | Native Windows look | Opus | Done — 2026-12-18 · branch `claude/w3-native-look` (PR link is added to this row in C10) |
 | C10 | Update check | Sonnet | Not started |
 | F1 | Packaging, verification and release | Opus | Not started |
 
@@ -136,15 +136,23 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-16 · W2 · Start with Windows from source changes nothing either way (on or off) and logs "running from source, not installed; skipped"; installed, it writes `"<exe path>"` in quotes to `HKCU\…\Run\NavDeck` or deletes only that value · R01 "no effect from source"; quotes keep paths with spaces whole · architecture §5
 - 2026-12-16 · W2 · *Open folder in File Explorer* uses `os.startfile(folder)`; an error (folder gone in the meantime) is logged, never shown · architecture §5
 
+- 2026-12-18 · W3 · Acrylic uses `SetWindowCompositionAttribute` (acrylic accent policy) on Windows 10 **and** 11; Windows 11's `DWMWA_SYSTEMBACKDROP_TYPE` is not used. Square corners on Windows 11 with `DWMWA_WINDOW_CORNER_PREFERENCE` · The panel is a see-through frameless Qt window, which Windows treats as a layered window, and DWM's system backdrops don't draw behind layered windows; one path is simpler and is the one tested here (Windows 10) · architecture §5, tech_stack §6
+- 2026-12-18 · W3 · `dark_mode` comes from `SystemUsesLightTheme` (the taskbar's mode), not Qt's colour scheme (that follows the apps' mode: this PC has dark Windows and light apps); `accent_on_taskbar` counts only in dark mode, as Windows shows it; missing values count as Windows' defaults (dark, accent off, transparency on) · R19 "copies the Windows surface"; Windows keeps `ColorPrevalence` = 1 after switching to light mode · architecture §5
+- 2026-12-18 · W3 · High Contrast colours are Windows' real ones: `Appearance.contrast_colors` (Window, WindowText, GrayText, Highlight, HighlightText from `GetSysColor`). Highlight marks keyboard focus and the chosen menu item (new tokens `menu_selected_bg` / `menu_selected_text`, and `focus_border`); the search box gets a WindowText edge at rest (new token `search_border`). Closes the three "For W3" High Contrast departures (search box edge, invisible menu highlight, Settings and picker checked with real-style colours) · Windows' own High Contrast convention; a WindowText focus border looked the same as hover · product_design_system §2/§3/§5/§8, models.py
+- 2026-12-18 · W3 · Live look: Qt sends a `ThemeChange` event for every Windows colour announcement (seen in Qt 6.10's source: always, also for an accent-only change); `Panel.changeEvent` emits `look_changed`, and `show_panel()` emits it on every opening for settings Windows doesn't announce (Show animations). `app.update_look()` rebuilds the theme and only redraws when it differs · No polling, no extra Windows hook; one change is often announced several times · architecture §8/§9
+- 2026-12-18 · W3 · Only the panel has acrylic; the message pop-up and menus stay solid `surface`. Acrylic has almost no tint of its own; the panel paints `surface` at `surface_opacity` on top, and fully solid whenever acrylic is off or failed · Small, short-lived windows; one see-through window is simpler · product_design_system §2
+- 2026-12-18 · W3 · Tray glyph: `tray-dark.svg` when the taskbar is light (light mode, or a High Contrast theme with a light Window colour), changing live with the panel (`theme["light_taskbar"]`, `Tray.apply_theme`) · design §3 · tray.py, theme.py
+- 2026-12-18 · W3 · Real checks of Windows' settings were done with Sabique's permission, each restored right after: accent on taskbar, Windows mode, Transparency effects, Show animations. High Contrast was **not** switched on (Sabique's choice); it is checked with offscreen renders of High Contrast Black and White colours, and the real switch stays for F1's M-high-contrast · Sabique's decision · —
+
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
 
-- 2026-12-11 · C8 · Not wired yet, by design: `n_hotkey_taken` (W2, wired in W2), `n_update` (C10) (`n_first_launch` was wired in C9); window material and live theme changes (W3) · Each needs what its own stage builds
+- 2026-12-11 · C8 · Not wired yet, by design: `n_hotkey_taken` (W2, wired in W2), `n_update` (C10) (`n_first_launch` was wired in C9); window material and live theme changes (W3, done in W3) · Each needs what its own stage builds
 - 2026-12-15 · C9 · For W2: the `change_hotkey` hook in `app.py` always says yes. W2 must register the hotkey there (return False when taken, keep the old one) and also decide what *Reset all settings* does when the default hotkey is taken (`SettingsView._reset` ignores the answer for now) · The real registration is W2's (done in W2: see Decisions 2026-12-16)
 - 2026-12-15 · C9 · For W1: IDE detection is still a stub, so on the real PC the first launch shows "No IDEs found" until W1; the picker's list, pre-selection (VS Code first) and Settings dropdown were checked with fake IDEs and with a Windows program added through Browse · W1 builds detection (done in W1)
-- 2026-12-15 · C9 · For W3: the Settings controls and picker radios use the theme's tokens only; check them in High Contrast with the real system colours (the toggle's On state swaps `text` and `surface`) · Seen in C9's renders
-- 2026-12-11 · C8 · For W3: in High Contrast the menu highlight is invisible (`hover_overlay` is `transparent`) · Seen again in C8's menu renders; check with the real system colours
-- 2026-12-10 · C5 · For W3: in High Contrast the search box (Window colour on a Window-coloured surface, no border at rest) has no visible edge until it is focused; check it with the real system colours · Seen in C5's High Contrast render; the design gives the search box no rest border
+- 2026-12-15 · C9 · For W3: the Settings controls and picker radios use the theme's tokens only; check them in High Contrast with the real system colours (the toggle's On state swaps `text` and `surface`) · Seen in C9's renders (done in W3: see Decisions 2026-12-18)
+- 2026-12-11 · C8 · For W3: in High Contrast the menu highlight is invisible (`hover_overlay` is `transparent`) · Seen again in C8's menu renders; check with the real system colours (done in W3: see Decisions 2026-12-18)
+- 2026-12-10 · C5 · For W3: in High Contrast the search box (Window colour on a Window-coloured surface, no border at rest) has no visible edge until it is focused; check it with the real system colours · Seen in C5's High Contrast render; the design gives the search box no rest border (done in W3: see Decisions 2026-12-18)
 
 - 2026-12-16 · W2 · For F1: Start with Windows can only be fully checked with the installed NavDeck.exe (sign out/in with the toggle on, then off — M-startup). W2 checked writing and removing the real Run value with a stand-in exe path, then left the list as it was · Running from source writes nothing by design (R01)
 

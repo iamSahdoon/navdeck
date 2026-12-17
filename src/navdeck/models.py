@@ -95,3 +95,6 @@ class Appearance:
     transparency: bool = False  # Windows "Transparency effects"
     high_contrast: bool = False
     animations: bool = True  # Windows "Show animations"
+    # Windows' own colours while High Contrast is on, as "#rrggbb" under the keys "window",
+    # "window_text", "gray_text", "highlight" and "highlight_text"; None when not known.
+    contrast_colors: dict[str, str] | None = None

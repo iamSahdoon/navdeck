@@ -140,10 +140,15 @@ class DropdownButton(QPushButton):
         """Create the button; setMenu() gives it its list."""
         super().__init__()
         self.setObjectName("dropdown")
+        self.apply_theme(theme)
+
+    def apply_theme(self, theme: dict) -> None:
+        """Draw the ▾ in the theme's text colour (again when Windows' look changes)."""
         # Fluent's chevron points right; a quarter turn makes it point down.
         right = colored_icon("chevron-right", theme["text"], ARROW_SIZE)
         self.arrow = right.transformed(QTransform().rotate(90))
         self.arrow.setDevicePixelRatio(right.devicePixelRatio())  # stay sharp when scaled
+        self.update()
 
     def paintEvent(self, event) -> None:
         """Draw the button as usual but without Qt's ▾, then the chevron at the right."""
@@ -279,6 +284,11 @@ class SettingsView(QWidget):
         self.reset_button.clicked.connect(self._reset)
         self.refresh()
 
+    def apply_theme(self, theme: dict) -> None:
+        """Use a new theme (Windows' look changed). The style sheet comes from the panel."""
+        self.theme = theme  # the Default IDE list is built with it each time it opens
+        self.dropdown.apply_theme(theme)
+
     def _row(self, text: str, control: QWidget, below: QWidget | None = None) -> QFrame:
         """A 44 px row: the label on the left and the control on the right, a hairline under it.
         `below` is an optional extra line (messages) inside the row."""
@@ -381,8 +391,11 @@ class SettingsView(QWidget):
             if isinstance(action, QWidgetAction):
                 row = action.defaultWidget()
                 row.setProperty("active", action == active)
-                row.style().unpolish(row)  # make the style sheet look at the property again
-                row.style().polish(row)
+                # Make the style sheet look at the property again, for the row and its name
+                # (in High Contrast the name changes colour too).
+                for widget in [row, *row.findChildren(QWidget)]:
+                    widget.style().unpolish(widget)
+                    widget.style().polish(widget)
 
     def _choose_ide(self, ide: IdeInfo) -> None:
         """An IDE was picked from the list: it is the default from now on."""

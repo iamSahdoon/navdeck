@@ -35,13 +35,16 @@ Details (decided 2026-12-09, C4):
 - **Darkening step:** each step keeps 95% of every colour channel (5% darker), so the hue stays the same; an accent that already passes is used as is.
 - **Accent on taskbar, but accent colour unknown:** use Dark or Light (by the dark-mode setting) rather than guess a colour.
 - **Fallback** is simply the Light result of the "nothing known" appearance; there is no separate fallback token set.
-- **High contrast, other tokens:** `hairline`, `hover_border`, `pressed_border`, `focus_border`, `warning_icon`, `danger_text` and `search_text` use WindowText; `search_bg` uses Window; `hover_overlay` and `pressed_overlay` are `transparent` (no see-through layers); `missing_opacity` stays 0.55. Until W3 reads Windows' real colours, Window/WindowText/GrayText are the default "High Contrast Black" values `#000000` / `#FFFFFF` / `#3FF23F`.
+- **High contrast, other tokens:** `hairline`, `hover_border`, `pressed_border`, `warning_icon`, `danger_text`, `search_text` and `search_border` use WindowText; `search_bg` uses Window; `hover_overlay` and `pressed_overlay` are `transparent` (no see-through layers); `missing_opacity` stays 0.55.
+- **High contrast, Windows' real colours (decided 2026-12-18, W3):** the platform layer reads Window, WindowText, GrayText, Highlight and HighlightText with `GetSysColor` while High Contrast is on. As in Windows' own High Contrast look, **Highlight marks the keyboard focus and the chosen menu item**: `focus_border` and `menu_selected_bg` use Highlight, `menu_selected_text` uses HighlightText (a WindowText focus border looked the same as the hover border, and a transparent menu highlight was invisible). The search box gets a 1 px WindowText edge at rest (`search_border`), because it is Window on a Window surface. When the colours can't be read, the default "High Contrast Black" values are used: Window `#000000`, WindowText `#FFFFFF`, GrayText `#3FF23F`, Highlight `#1AEBFF`, HighlightText `#000000`.
 
 ### Material
 - Windows acrylic behind the surface; surface opacity **0.94** (accent, dark) / **0.95** (light).
 - Solid (opacity 1.0, no acrylic) when Windows "Transparency effects" is off, acrylic is unavailable, or High Contrast is on.
 - *Why ~94%:* close to Windows 10 Start; text stays crisp over busy wallpapers.
 - `theme.build_theme()` returns this as the `surface_opacity` value (0.94 / 0.95, or 1.0 when Transparency is off or High Contrast is on); if acrylic itself fails, the panel draws solid anyway (decided 2026-12-09, C4).
+- Only the panel has acrylic (decided 2026-12-18, W3); the message pop-up and the menus are drawn solid in `surface` (they are small and short-lived; the difference is 5–6 % of the wallpaper).
+- Acrylic is Windows' own blur with almost no tint of its own; the panel paints `surface` at `surface_opacity` on top. Live changes: the panel takes the new look while it is open (accent, dark/light, accent on taskbar, High Contrast — Windows announces those); Transparency effects and Show animations are also re-read each time the panel opens.
 
 ## 3. Tokens
 
@@ -61,6 +64,9 @@ Names are used in code (`theme.py`) and in this document. Values with "on accent
 | `focus_border` | `#FFFFFF` | `#1A1A1A` |
 | `search_bg` | `rgba(255,255,255,0.95)` (dark: `rgba(255,255,255,0.10)`) | `#FFFFFF` |
 | `search_text` | `#333333` (dark: `#DDDDDD`) | `#555555` |
+| `search_border` | `transparent` (High Contrast: WindowText) | `transparent` |
+| `menu_selected_bg` | = `hover_overlay` (High Contrast: Highlight) | = `hover_overlay` |
+| `menu_selected_text` | = `text` (High Contrast: HighlightText) | = `text` |
 | `undo_bar_bg` | `surface` darkened 10% (each channel × 0.90) | `#E6E6E6` |
 | `warning_icon` | `#FFD27A` | `#9A6400` |
 | `danger_text` (Remove items) | `#FFB3B3` | `#B42318` |
@@ -130,7 +136,7 @@ Pale background + dark text, so they read on any accent.
 - **Tray glyph:** a 3×3 grid of small squares, outline style, one square (top-left) filled; single colour white; 16×16 and 32×32 (plus 20/24 for scaling). *Why white: matches other tray icons on a dark taskbar.* In Windows light taskbar mode, a dark version is used.
 - **App/installer icon:** the same glyph, white, on a filled square of `#2B2B2B`; sizes 16–256 in one `.ico`.
 - Files: `assets/navdeck.svg` (source), `assets/navdeck.ico`, `assets/tray-light.svg`, `assets/tray-dark.svg`.
-- Drawing (decided 2026-12-11, C8): on a 16 × 16 grid, nine 4 px squares with 1 px outlines and 1 px gaps. The tray uses `tray-light.svg` (white); W3 switches to `tray-dark.svg` when Windows' taskbar is light.
+- Drawing (decided 2026-12-11, C8): on a 16 × 16 grid, nine 4 px squares with 1 px outlines and 1 px gaps. The tray uses `tray-light.svg` (white) and `tray-dark.svg` when Windows' taskbar is light (built in W3): in light mode, and in a High Contrast theme whose Window colour is light (e.g. High Contrast White). It changes live with the panel.
 
 ## 4. Screens and wireframes
 
@@ -289,7 +295,7 @@ Decided 2026-12-11 (C7): the buttons are shown at full strength (only the missin
 | Header icon buttons | `text_secondary` | `text` + `hover_overlay` square 28×28 | `pressed_overlay` | 2 px `focus_border` | — |
 | Text buttons / links | `text`, underline on hover | underline | `pressed_overlay` | 2 px `focus_border` | — |
 | Search box | `search_bg`, placeholder `search_text` | — | — | 1 px `focus_border` outline | — |
-| Menu item | transparent | `hover_overlay` | `pressed_overlay` | `hover_overlay` | not used |
+| Menu item | transparent | `menu_selected_bg` + `menu_selected_text` | `pressed_overlay` | `menu_selected_bg` + `menu_selected_text` | not used |
 
 *Why no disabled controls:* we keep controls enabled and respond with a message instead (simpler, clearer).
 
@@ -323,7 +329,7 @@ Decided 2026-12-11 (C7): the buttons are shown at full strength (only the missin
   - Header buttons: "Add project", "Settings", "Hide NavDeck". Search: "Search projects".
   - Flipped tile buttons: "Locate folder for pearl-pdf", "Remove pearl-pdf from NavDeck".
 - Contrast ≥ 4.5:1 for all text (checked by `test_theme`). Exception (decided 2026-12-11, C7): the faded missing tile (`missing_opacity`), about 2.6:1 on a mustard accent and 3.8:1 on light.
-- High Contrast mode: system colours, solid surface, 1 px borders in WindowText.
+- High Contrast mode: system colours, solid surface, 1 px borders in WindowText; keyboard focus and the chosen menu item in Highlight (decided 2026-12-18, W3).
 - Respect "Show animations" and "Transparency effects".
 
 ## 9. Copy (every string)

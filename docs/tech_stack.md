@@ -104,14 +104,15 @@ pip install -e ".[dev]"         # NavDeck in editable mode + dev tools
 | Need | Windows function / value |
 |---|---|
 | Global hotkey | `user32.RegisterHotKey` / `UnregisterHotKey`; `WM_HOTKEY` message |
-| Acrylic (Windows 10) | `user32.SetWindowCompositionAttribute` with acrylic accent policy |
-| Acrylic (Windows 11 22H2+) | `dwmapi.DwmSetWindowAttribute(DWMWA_SYSTEMBACKDROP_TYPE = acrylic)` |
+| Acrylic (Windows 10 and 11) | `user32.SetWindowCompositionAttribute` with acrylic accent policy (decided 2026-12-18, W3: one call for both; Windows 11's `DWMWA_SYSTEMBACKDROP_TYPE` doesn't draw behind Qt's see-through frameless window) |
 | Square corners (Windows 11) | `DwmSetWindowAttribute(DWMWA_WINDOW_CORNER_PREFERENCE = do not round)` |
 | Accent on taskbar | Registry `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\ColorPrevalence` |
 | Light/dark | Registry `...\Personalize\SystemUsesLightTheme` (and Qt colour scheme) |
 | Transparency effects | Registry `...\Personalize\EnableTransparency` |
-| High Contrast | `user32.SystemParametersInfoW(SPI_GETHIGHCONTRAST)` |
+| High Contrast | `user32.SystemParametersInfoW(SPI_GETHIGHCONTRAST)`; its colours with `user32.GetSysColor` |
+| Show animations | `user32.SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION)` |
 | Accent colour | Qt `QPalette` Accent role (Qt reads it from Windows) |
+| Look changed | Qt's `ThemeChange` event (Qt hears Windows' `WM_SETTINGCHANGE "ImmersiveColorSet"`, `WM_SYSCOLORCHANGE`, `WM_DWMCOLORIZATIONCOLORCHANGED`) |
 | Start with Windows | Registry `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `NavDeck` |
 | Installed programs | Registry `HKCU`/`HKLM` `...\Windows\CurrentVersion\Uninstall\*` (`DisplayName`, `DisplayVersion`, `InstallLocation`, `DisplayIcon`) |
 | IDE versions outside that list (JetBrains Toolbox) | `product-info.json` in the IDE's install folder (`version`), read with `json` |

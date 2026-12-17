@@ -11,13 +11,15 @@ A click opens a project in an IDE (ide_launcher decides which one and starts it)
 checked every time the panel shows and again on click; a missing one is never opened.
 It also switches between three screens: the project screen, Settings (gear, ← Back, the tray's
 *Settings*) and the first-launch IDE picker. Copy and look: design system §4, §9.
+It wears Windows' look of the moment (R19): it says when Windows' colours may have changed
+(`look_changed`), and app.py answers with apply_theme(). Behind its surface is Windows' acrylic.
 """
 
 import os
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QEasingCurve, QPoint, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QCursor, QGuiApplication, QIcon, QPainter, QPalette
 from PySide6.QtWidgets import (
     QApplication,
@@ -230,6 +232,7 @@ class Panel(QWidget):
 
     notify = Signal(str)  # a notification text; app.py decides where it appears
     first_launch_done = Signal()  # the IDE picker was finished (Continue or Skip), R20
+    look_changed = Signal()  # Windows' look may have changed: the app re-reads it (R19)
 
     def __init__(
         self,
@@ -251,8 +254,11 @@ class Panel(QWidget):
             | Qt.WindowType.WindowStaysOnTopHint
         )
         super().__init__(None, flags)
+        # See-through window, so Windows' acrylic can show behind the painted surface.
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.store = store
         self.theme = theme
+        self.acrylic = False  # whether Windows' acrylic is on behind the panel right now
         self.screen_of_panel = None  # the screen it opened on; None until show_panel()
         self.home = QPoint()  # where it rests there
         self.hiding = False  # sliding away right now
@@ -265,7 +271,6 @@ class Panel(QWidget):
         self.checker.finished.connect(self._on_folders_checked)
         self.setWindowTitle(COPY["title"])
         self.setFixedWidth(SIZES["panel_width"])
-        self.setStyleSheet(style_sheet(theme))
         self.setAcceptDrops(True)  # folders dragged from File Explorer are added (R05)
         self.removed_project: Project | None = None  # the latest removal, while Undo is possible
         self.current_screen = "project"  # "project", "settings" or "picker" (not `screen`: that
@@ -275,11 +280,7 @@ class Panel(QWidget):
         self.search.setPlaceholderText(COPY["search_placeholder"])
         self.search.setAccessibleName(COPY["search_placeholder"])
         self.search.setFixedHeight(SIZES["search_height"])
-        search_icon = colored_icon("search", theme["search_text"], SIZES["icon_tile"])
-        self.search.addAction(QIcon(search_icon), QLineEdit.ActionPosition.LeadingPosition)
-        palette = self.search.palette()
-        palette.setColor(QPalette.ColorRole.PlaceholderText, to_qcolor(theme["search_text"]))
-        self.search.setPalette(palette)
+        self.search_icon = self.search.addAction(QIcon(), QLineEdit.ActionPosition.LeadingPosition)
         self.search.setAcceptDrops(False)  # a dropped folder must reach the panel, not the text
 
         self.grid = TileGrid(theme, self._ide_choices)
@@ -343,6 +344,7 @@ class Panel(QWidget):
         self.picker.browse_requested.connect(self._browse_from_picker)
         self.picker.finished.connect(self._picker_finished)
 
+        self.apply_theme(theme)  # the colours, icons and style sheet
         self._show_screen("project")  # hides the two other screens
         self.search.setFocus()  # R03: the search box has focus when the panel shows
 
@@ -373,15 +375,11 @@ class Panel(QWidget):
         return header
 
     def _header_button(self, icon_name: str, tooltip: str) -> QToolButton:
-        """Return a 28×28 icon button: secondary colour at rest, text colour on hover."""
+        """Return a 28×28 icon button (apply_theme() gives it its icon)."""
         size = SIZES["icon_header"]
-        icon = QIcon()
-        icon.addPixmap(colored_icon(icon_name, self.theme["text_secondary"], size))
-        # Qt draws the "Active" picture while the mouse is over the button.
-        icon.addPixmap(colored_icon(icon_name, self.theme["text"], size), QIcon.Mode.Active)
         button = QToolButton()
         button.setObjectName("headerButton")
-        button.setIcon(icon)
+        button.setProperty("icon_name", icon_name)  # which icon apply_theme() draws on it
         button.setIconSize(QSize(size, size))
         button.setFixedSize(28, 28)
         button.setAutoRaise(True)
@@ -449,6 +447,48 @@ class Panel(QWidget):
         row.addWidget(undo_button)
         bar.hide()
         return bar
+
+    # --- Windows' look (R19) -----------------------------------------------------------------
+
+    def apply_theme(self, theme: dict) -> None:
+        """Wear a new theme: style sheet, icons, tiles and acrylic follow Windows' look."""
+        self.theme = theme
+        self.setStyleSheet(style_sheet(theme))
+        size = SIZES["icon_header"]
+        for button in (self.back_button, self.add_button, self.settings_button, self.hide_button):
+            name = button.property("icon_name")
+            icon = QIcon()  # secondary colour at rest, text colour on hover
+            icon.addPixmap(colored_icon(name, theme["text_secondary"], size))
+            # Qt draws the "Active" picture while the mouse is over the button.
+            icon.addPixmap(colored_icon(name, theme["text"], size), QIcon.Mode.Active)
+            button.setIcon(icon)
+        self.search_icon.setIcon(
+            QIcon(colored_icon("search", theme["search_text"], SIZES["icon_tile"]))
+        )
+        palette = self.search.palette()
+        palette.setColor(QPalette.ColorRole.PlaceholderText, to_qcolor(theme["search_text"]))
+        self.search.setPalette(palette)
+        self.grid.theme = theme  # the tiles are drawn again with it by refresh()
+        self.message.theme = theme
+        self.message.update()
+        self.settings_view.apply_theme(theme)
+        self.refresh()
+        if self.isVisible():
+            self._apply_material()
+        self.update()
+
+    def _apply_material(self) -> None:
+        """Ask Windows for acrylic (unless the theme is solid); without it the panel draws its
+        surface solid (R19: solid fallback)."""
+        translucent = self.theme["surface_opacity"] < 1
+        self.acrylic = platform.apply_window_material(int(self.winId()), translucent)
+        self.update()
+
+    def changeEvent(self, event) -> None:
+        """Qt says Windows' colours changed (accent, dark/light, High Contrast…): tell the app."""
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.ThemeChange:
+            self.look_changed.emit()
 
     # --- Showing projects -------------------------------------------------------------------
 
@@ -561,6 +601,8 @@ class Panel(QWidget):
     def show_panel(self) -> None:
         """Open the panel by the tray corner of the screen with the mouse, or bring it forward."""
         if not self.is_open():
+            # Re-read the look at each opening: Windows doesn't announce every setting it has.
+            self.look_changed.emit()
             self.hiding = False
             self.search.clear()  # R03: every opening starts with an empty search
             self.screen_of_panel = (
@@ -952,6 +994,7 @@ class Panel(QWidget):
         """Every time the panel opens: sort again, then check the folders (R07, R09)."""
         super().showEvent(event)
         if not event.spontaneous():  # "spontaneous" = only restored from being minimised
+            self._apply_material()
             self.refresh()
             self.check_folders()
 
@@ -964,7 +1007,9 @@ class Panel(QWidget):
     def paintEvent(self, event) -> None:
         """Paint the surface colour and the 1 px hairline border around the panel."""
         painter = QPainter(self)
-        # Solid for now; W3 draws it at theme["surface_opacity"] over Windows' acrylic.
-        painter.fillRect(self.rect(), to_qcolor(self.theme["surface"]))
+        surface = to_qcolor(self.theme["surface"])
+        if self.acrylic:  # a little see-through, so the acrylic shows (design §2, Material)
+            surface.setAlphaF(self.theme["surface_opacity"])
+        painter.fillRect(self.rect(), surface)
         painter.setPen(to_qcolor(self.theme["hairline"]))
         painter.drawRect(self.rect().adjusted(0, 0, -1, -1))  # stays inside the window

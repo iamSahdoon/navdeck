@@ -12,8 +12,8 @@ from navdeck.theme import style_sheet
 from navdeck.tile_grid import ICONS_FOLDER
 
 ASSETS_FOLDER = ICONS_FOLDER.parent
-# The white glyph, for Windows' normal dark taskbar. W3 picks tray-dark.svg on a light one.
-TRAY_ICON = ASSETS_FOLDER / "tray-light.svg"
+TRAY_ICON = ASSETS_FOLDER / "tray-light.svg"  # the white glyph, for a dark taskbar
+TRAY_ICON_DARK = ASSETS_FOLDER / "tray-dark.svg"  # the dark glyph, for a light taskbar
 APP_ICON = ASSETS_FOLDER / "navdeck.ico"
 
 COPY = {
@@ -43,11 +43,11 @@ class Tray(QSystemTrayIcon):
 
     def __init__(self, theme: dict, hotkey: str):
         """Build the icon, tooltip and menu. Call show() to put it in the tray."""
-        super().__init__(QIcon(str(TRAY_ICON)))
+        super().__init__()
         self.set_hotkey(hotkey)
         self.menu = QMenu()
         self.menu.setObjectName("trayMenu")
-        self.menu.setStyleSheet(style_sheet(theme))
+        self.apply_theme(theme)
         self.menu.addAction(COPY["tray_open"], self.open_requested.emit)
         self.menu.addAction(COPY["tray_add"], self.add_requested.emit)
         self.menu.addAction(COPY["tray_settings"], self.settings_requested.emit)
@@ -57,6 +57,11 @@ class Tray(QSystemTrayIcon):
         self.activated.connect(self._on_activated)
         self.click_opens_settings = False  # whether a click on the last notification does
         self.messageClicked.connect(self._on_message_clicked)
+
+    def apply_theme(self, theme: dict) -> None:
+        """Follow Windows' look: the glyph that shows on the taskbar, and the menu's colours."""
+        self.setIcon(QIcon(str(TRAY_ICON_DARK if theme["light_taskbar"] else TRAY_ICON)))
+        self.menu.setStyleSheet(style_sheet(theme))
 
     def set_hotkey(self, hotkey: str) -> None:
         """Show the current hotkey in the tooltip (also when the user changes it in Settings)."""

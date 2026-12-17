@@ -2,7 +2,7 @@
 
 It makes sure only one copy runs, sets up logging, loads your projects, connects the tray
 icon to the panel and registers the global hotkey. On the very first start it shows the IDE
-picker.
+picker. It reads Windows' look and gives the panel and the tray a new theme when it changes.
 """
 
 import getpass
@@ -11,11 +11,12 @@ import signal
 import sys
 import tempfile
 from collections.abc import Callable
+from dataclasses import replace
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from PySide6.QtCore import QLockFile
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QGuiApplication, QIcon, QPalette
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication
 
@@ -104,6 +105,27 @@ def switch_hotkey(new: str, old: str, on_pressed: Callable[[], None]) -> bool:
     return False
 
 
+def current_theme() -> dict:
+    """Windows' look right now as a theme: the platform's settings plus the accent colour,
+    which Qt reads from Windows (architecture §8, step 8)."""
+    accent = QGuiApplication.palette().color(QPalette.ColorRole.Accent)
+    appearance = replace(
+        platform.get_appearance(), accent=accent.name() if accent.isValid() else None
+    )
+    return build_theme(appearance)
+
+
+def update_look(panel: Panel, tray: Tray) -> None:
+    """Windows' look may have changed (R19): re-colour the panel and the tray if it really did.
+    Windows often announces one change several times, so an unchanged look costs nothing."""
+    theme = current_theme()
+    if theme == panel.theme:
+        return
+    log.info("Windows' look changed: %s surface", theme["mode"])
+    panel.apply_theme(theme)
+    tray.apply_theme(theme)
+
+
 def main() -> int:
     """Start NavDeck, run until "Quit NavDeck" is chosen, and return the exit code."""
     # Ctrl+C in the terminal ends NavDeck at once. Python's own handling would never get a turn
@@ -126,7 +148,7 @@ def main() -> int:
 
     store = ProjectStore(data_folder)
     loaded = store.load()  # a missing or broken file simply gives an empty project list
-    theme = build_theme(platform.get_appearance())
+    theme = current_theme()
 
     tray = Tray(theme, store.settings.hotkey)
 
@@ -139,6 +161,7 @@ def main() -> int:
 
     panel = Panel(store, theme, platform.detect_ides(), change_hotkey)
     panel.notify.connect(tray.notify)
+    panel.look_changed.connect(lambda: update_look(panel, tray))
     tray.clicked.connect(panel.show_or_hide)
     tray.open_requested.connect(panel.show_panel)
     tray.add_requested.connect(panel.show_panel)

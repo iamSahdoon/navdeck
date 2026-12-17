@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QLineEdit
 
 from navdeck.models import LABEL_NAMES, Appearance
 from navdeck.theme import (
+    DEFAULT_CONTRAST_COLORS,
     LABEL_COLORS,
     SIZES,
     build_theme,
@@ -140,7 +141,7 @@ def test_surface_is_solid_without_transparency_or_in_high_contrast():
 
 def test_tokens_match_the_design_system_names():
     colour_names = design_doc_token_names("Colour tokens")
-    assert len(colour_names) == 15  # guards against the doc table being read wrongly
+    assert len(colour_names) == 18  # guards against the doc table being read wrongly
     every_mode = [
         accent_appearance(MUSTARD),
         Appearance(dark_mode=True),
@@ -152,6 +153,7 @@ def test_tokens_match_the_design_system_names():
             "mode",
             "surface_opacity",
             "animations",
+            "light_taskbar",
         }
     assert set(SIZES) == design_doc_token_names("Size and spacing tokens")
     assert set(LABEL_COLORS) == set(LABEL_NAMES)
@@ -182,3 +184,66 @@ def test_undo_bar_is_the_surface_darkened_ten_percent():
     assert accent["undo_bar_bg"] == darken(accent["surface"], 0.9)
     # Darker than a surface that white text already passes on, so its text stays readable.
     assert contrast_ratio(accent["text"], accent["undo_bar_bg"]) >= 4.5
+
+
+# --- High Contrast and the taskbar (W3) ---------------------------------------------------------
+
+HIGH_CONTRAST_WHITE = {
+    "window": "#FFFFFF",
+    "window_text": "#000000",
+    "gray_text": "#600000",
+    "highlight": "#37006E",
+    "highlight_text": "#FFFFFF",
+}
+
+
+def test_high_contrast_uses_windows_own_colours():
+    theme = build_theme(Appearance(high_contrast=True, contrast_colors=HIGH_CONTRAST_WHITE))
+    assert theme["surface"] == "#FFFFFF"
+    assert theme["text"] == theme["hairline"] == theme["search_border"] == "#000000"
+    assert theme["text_secondary"] == "#600000"
+    assert theme["focus_border"] == theme["menu_selected_bg"] == "#37006E"
+    assert theme["menu_selected_text"] == "#FFFFFF"
+    assert theme["surface_opacity"] == 1.0
+
+
+def test_high_contrast_without_known_colours_uses_high_contrast_black():
+    theme = build_theme(Appearance(high_contrast=True))
+    assert theme["surface"] == DEFAULT_CONTRAST_COLORS["window"]
+    assert theme["text"] == DEFAULT_CONTRAST_COLORS["window_text"]
+
+
+@pytest.mark.parametrize("colors", [DEFAULT_CONTRAST_COLORS, HIGH_CONTRAST_WHITE])
+def test_high_contrast_menu_highlight_and_search_edge_are_visible(colors):
+    theme = build_theme(Appearance(high_contrast=True, contrast_colors=colors))
+    # Seen in C5/C8: with see-through overlays both were invisible in High Contrast.
+    assert theme["menu_selected_bg"] != theme["surface"]
+    assert contrast_ratio(theme["search_border"], theme["search_bg"]) >= 4.5
+    assert contrast_ratio(theme["menu_selected_text"], theme["menu_selected_bg"]) >= 4.5
+
+
+def test_normal_modes_keep_their_look_for_the_new_tokens():
+    theme = build_theme(Appearance(dark_mode=True))
+    assert theme["search_border"] == "transparent"
+    assert theme["menu_selected_bg"] == theme["hover_overlay"]
+    assert theme["menu_selected_text"] == theme["text"]
+
+
+@pytest.mark.parametrize(
+    ("appearance", "light"),
+    [
+        (Appearance(dark_mode=False), True),
+        (Appearance(dark_mode=True), False),
+        (accent_appearance(MUSTARD), False),
+        (Appearance(high_contrast=True), False),  # High Contrast Black: black taskbar
+        (Appearance(high_contrast=True, contrast_colors=HIGH_CONTRAST_WHITE), True),
+    ],
+)
+def test_light_taskbar_follows_the_surface(appearance, light):
+    assert build_theme(appearance)["light_taskbar"] is light
+
+
+def test_style_sheet_has_the_high_contrast_edges_and_highlight():
+    sheet = style_sheet(build_theme(Appearance(high_contrast=True)))
+    assert "border: 1px solid #FFFFFF;" in sheet  # the search box's edge at rest
+    assert "background: #1AEBFF;" in sheet  # the chosen menu item
