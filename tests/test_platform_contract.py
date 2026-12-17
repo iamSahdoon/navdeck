@@ -109,10 +109,10 @@ def test_reading_the_real_look_works():
 def test_material_on_a_window_that_does_not_exist_fails_safely(caplog):
     with caplog.at_level(logging.WARNING):
         assert windows.apply_window_material(0, True) is False
-    assert "acrylic is not available" in caplog.text
+    assert "window blur is not available" in caplog.text
 
 
-def test_asking_for_a_solid_window_never_reports_acrylic():
+def test_asking_for_a_solid_window_never_reports_blur():
     assert windows.apply_window_material(0, False) is False
 
 

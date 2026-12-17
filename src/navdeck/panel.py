@@ -12,7 +12,7 @@ checked every time the panel shows and again on click; a missing one is never op
 It also switches between three screens: the project screen, Settings (gear, ← Back, the tray's
 *Settings*) and the first-launch IDE picker. Copy and look: design system §4, §9.
 It wears Windows' look of the moment (R19): it says when Windows' colours may have changed
-(`look_changed`), and app.py answers with apply_theme(). Behind its surface is Windows' acrylic.
+(`look_changed`), and app.py answers with apply_theme(). Behind its surface is Windows' blur.
 """
 
 import os
@@ -254,11 +254,11 @@ class Panel(QWidget):
             | Qt.WindowType.WindowStaysOnTopHint
         )
         super().__init__(None, flags)
-        # See-through window, so Windows' acrylic can show behind the painted surface.
+        # See-through window, so Windows' blur can show behind the painted surface.
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.store = store
         self.theme = theme
-        self.acrylic = False  # whether Windows' acrylic is on behind the panel right now
+        self.blur = False  # whether Windows' blur is on behind the panel right now
         self.screen_of_panel = None  # the screen it opened on; None until show_panel()
         self.home = QPoint()  # where it rests there
         self.hiding = False  # sliding away right now
@@ -451,7 +451,7 @@ class Panel(QWidget):
     # --- Windows' look (R19) -----------------------------------------------------------------
 
     def apply_theme(self, theme: dict) -> None:
-        """Wear a new theme: style sheet, icons, tiles and acrylic follow Windows' look."""
+        """Wear a new theme: style sheet, icons, tiles and blur follow Windows' look."""
         self.theme = theme
         self.setStyleSheet(style_sheet(theme))
         size = SIZES["icon_header"]
@@ -478,10 +478,10 @@ class Panel(QWidget):
         self.update()
 
     def _apply_material(self) -> None:
-        """Ask Windows for acrylic (unless the theme is solid); without it the panel draws its
+        """Ask Windows for its blur (unless the theme is solid); without it the panel draws its
         surface solid (R19: solid fallback)."""
         translucent = self.theme["surface_opacity"] < 1
-        self.acrylic = platform.apply_window_material(int(self.winId()), translucent)
+        self.blur = platform.apply_window_material(int(self.winId()), translucent)
         self.update()
 
     def changeEvent(self, event) -> None:
@@ -1008,7 +1008,7 @@ class Panel(QWidget):
         """Paint the surface colour and the 1 px hairline border around the panel."""
         painter = QPainter(self)
         surface = to_qcolor(self.theme["surface"])
-        if self.acrylic:  # a little see-through, so the acrylic shows (design §2, Material)
+        if self.blur:  # a little see-through, so what is behind shows (design §2, Material)
             surface.setAlphaF(self.theme["surface_opacity"])
         painter.fillRect(self.rect(), surface)
         painter.setPen(to_qcolor(self.theme["hairline"]))

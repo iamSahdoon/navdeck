@@ -7,8 +7,8 @@ it announces "Start with Windows" changes with a signal, and asks the app (throu
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QAction, QIcon, QKeySequence, QTransform
+from PySide6.QtCore import QSize, Qt, QUrl, Signal
+from PySide6.QtGui import QAction, QDesktopServices, QIcon, QKeySequence, QTransform
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -30,6 +30,7 @@ from navdeck.models import DEFAULT_HOTKEY, IdeInfo
 from navdeck.project_store import ProjectStore
 from navdeck.theme import SIZES
 from navdeck.tile_grid import colored_icon, ide_icon, set_spaced_icon
+from navdeck.update_check import RELEASES_PAGE
 
 COPY = {
     "set_startup": "Start with Windows",
@@ -44,6 +45,7 @@ COPY = {
     "set_reset_done": "Settings reset",
     "set_remove_custom_tooltip": "Remove {ide}",
     "footer_version": "NavDeck v{version}",
+    "footer_update": "NavDeck {version} is available · Download",
     "menu_browse_ide": "Browse for IDE…",
     "toggle_on": "On",
     "toggle_off": "Off",
@@ -258,6 +260,7 @@ class SettingsView(QWidget):
         self.reset_message.setObjectName("small")
         footer = QLabel(COPY["footer_version"].format(version=__version__))
         footer.setObjectName("small")
+        self.update_line = self._build_update_line()  # hidden until a newer release is found
 
         hotkey_extra = QWidget()
         extra = QVBoxLayout(hotkey_extra)
@@ -275,6 +278,7 @@ class SettingsView(QWidget):
         layout.addWidget(self._row(COPY["set_reset"], self.reset_button, self.reset_message))
         layout.addSpacing(SIZES["gap_section"])
         layout.addWidget(footer)
+        layout.addWidget(self.update_line)
 
         self.toggle.toggled.connect(self._toggled)
         self.menu.aboutToShow.connect(self._fill_menu)
@@ -288,6 +292,33 @@ class SettingsView(QWidget):
         """Use a new theme (Windows' look changed). The style sheet comes from the panel."""
         self.theme = theme  # the Default IDE list is built with it each time it opens
         self.dropdown.apply_theme(theme)
+
+    def _build_update_line(self) -> QWidget:
+        """The footer's "NavDeck 1.1.0 is available · Download" line, not shown yet (R26)."""
+        self.update_text = QLabel()
+        self.update_text.setObjectName("small")
+        download = QPushButton()
+        download.setObjectName("linkButton")
+        download.setProperty("small", True)  # the theme gives it the footer's small size
+        download.setCursor(Qt.CursorShape.PointingHandCursor)
+        download.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(RELEASES_PAGE)))
+        self.download_button = download
+        line = QWidget()
+        row = QHBoxLayout(line)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+        row.addWidget(self.update_text)
+        row.addWidget(download)
+        row.addStretch()
+        line.setVisible(False)
+        return line
+
+    def show_update(self, version: str) -> None:
+        """Show that a newer NavDeck is out; *Download* opens its release page in the browser."""
+        text, _, link = COPY["footer_update"].format(version=version).partition(" · ")
+        self.update_text.setText(text + " ·")
+        self.download_button.setText(link)
+        self.update_line.setVisible(True)
 
     def _row(self, text: str, control: QWidget, below: QWidget | None = None) -> QFrame:
         """A 44 px row: the label on the left and the control on the right, a hairline under it.

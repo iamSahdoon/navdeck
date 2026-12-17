@@ -34,7 +34,7 @@ def get_appearance() -> Appearance:
 
 
 def apply_window_material(hwnd: int, translucent: bool) -> bool:
-    """Return False: there is no acrylic here, so the panel draws a solid background."""
+    """Return False: there is no blur here, so the panel draws a solid background."""
     return False
 
 

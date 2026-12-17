@@ -45,7 +45,7 @@ class FakePlatform:
             high_contrast=False,
             animations=True,
         )
-        self.material_works = True  # False = act as if acrylic failed
+        self.material_works = True  # False = act as if the blur failed
         self.hotkey_free = True  # False = act as if another program has the hotkey
         self.hotkey: str | None = None  # the hotkey registered now, if any
         self.on_hotkey: Callable[[], None] | None = None  # call this to "press" the hotkey
@@ -61,7 +61,7 @@ class FakePlatform:
         return self.appearance
 
     def apply_window_material(self, hwnd: int, translucent: bool) -> bool:
-        """Return True when acrylic was asked for and material_works is True."""
+        """Return True when the blur was asked for and material_works is True."""
         return translucent and self.material_works
 
     def start_hotkey(self, hotkey: str, on_pressed: Callable[[], None]) -> bool:

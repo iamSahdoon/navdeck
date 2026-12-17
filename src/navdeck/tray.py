@@ -28,6 +28,7 @@ COPY = {
         "Your NavDeck data couldn't be read, so NavDeck started fresh. "
         "The old file was kept in the NavDeck data folder."
     ),
+    "n_update": "NavDeck {version} is available",
     "n_hotkey_taken": "{hotkey} is used by another app. Choose a different shortcut in Settings.",
 }
 

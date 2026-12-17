@@ -299,9 +299,9 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
   - Accent on taskbar **off** + light mode → light surface, dark text.
 - Updates **live** when Windows changes (e.g. wallpaper rotation changes the accent).
 - Text contrast is always at least 4.5:1; the surface is adjusted if needed. The one exception is the faded missing tile (see R28).
-- **Material:** Windows acrylic at ~90–95% opacity; fully solid when Windows "Transparency effects" is off or acrylic is unavailable.
+- **Material:** Windows' plain blur behind the surface at 80% opacity (81% light), so the panel shows a little of what is behind it (Sabique's choice, 2026-12-18, C10; was acrylic at ~94%); text stays ≥ 4.5:1 with a bright window behind (the accent is darkened further for that); fully solid when Windows "Transparency effects" is off or the blur is unavailable.
 - **Corners:** square on Windows 10 and Windows 11.
-- **High Contrast mode:** no acrylic, no accent; Windows high-contrast colours with solid borders. Windows' own colours are read; as in Windows' High Contrast look, Highlight marks the keyboard focus and the chosen menu item (decided 2026-12-18, W3).
+- **High Contrast mode:** no blur, no accent; Windows high-contrast colours with solid borders. Windows' own colours are read; as in Windows' High Contrast look, Highlight marks the keyboard focus and the chosen menu item (decided 2026-12-18, W3).
 - **Live (built in W3):** accent, dark/light, accent on taskbar, Transparency and High Contrast change the open panel at once (Windows announces them); Show animations is re-read each time the panel opens. The tray glyph turns dark on a light taskbar.
 - Exact tokens, sizes and states: `product_design_system.md`.
 
@@ -371,6 +371,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - If the latest release version is newer than the running version (semantic versioning): one notification (shown once per new version, not on every start) "NavDeck 1.1.0 is available" and, on the Settings screen, the line "NavDeck 1.1.0 is available · Download". *Download* opens the release page in the browser.
 - No internet, a private repository, or any error → silent (logged at info level).
 - Installing a new version = running the new installer over the old one; the data folder is untouched.
+- Details (decided 2026-12-18, C10): a version is `x.y.z`, with an optional leading "v" (`v1.10.0` is newer than `1.9.0`; numbers, not text). A tag that isn't a plain version (e.g. `1.2.0-beta`, `nightly`) is ignored. The Settings line shows whenever the check has found a newer release in this run; the notification is shown once per version (`notified_update` is saved at once), so the next start's check shows only the Settings line again. A still newer release is announced again. The request sends only a fixed User-Agent name (`NavDeck-update-check`), never any user data.
 
 **Acceptance criteria**
 - Given the running version is 1.0.0 and the latest release is 1.1.0, when the check runs, then the notification and the Settings line appear.

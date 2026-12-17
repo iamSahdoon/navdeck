@@ -1,4 +1,4 @@
-"""Offscreen tests for W3: the panel follows Windows' look (acrylic, live changes, the tray glyph).
+"""Offscreen tests for W3: the panel follows Windows' look (blur, live changes, the tray glyph).
 
 The panel helper make_panel() comes from test_panel.py.
 """
@@ -25,14 +25,14 @@ def surface_alpha(panel) -> int:
     return panel.grab().toImage().pixelColor(3, 3).alpha()
 
 
-def test_surface_is_see_through_only_while_acrylic_is_on(qtbot, fake_platform, data_folder):
+def test_surface_is_see_through_only_while_the_blur_is_on(qtbot, fake_platform, data_folder):
     panel = make_panel(qtbot, fake_platform, data_folder, SIX)
-    assert panel.acrylic is True
-    assert surface_alpha(panel) == round(0.94 * 255)  # design §2: 0.94 over acrylic
+    assert panel.blur is True
+    assert surface_alpha(panel) == round(0.80 * 255)  # design §2: 0.80 over the blur
 
-    fake_platform.material_works = False  # acrylic fails: solid, never half see-through
+    fake_platform.material_works = False  # the blur fails: solid, never half see-through
     panel._apply_material()
-    assert panel.acrylic is False
+    assert panel.blur is False
     assert surface_alpha(panel) == 255
 
 
@@ -49,7 +49,7 @@ def test_transparency_off_asks_windows_for_a_solid_window(
     fake_platform.appearance.transparency = False
     panel = make_panel(qtbot, fake_platform, data_folder, SIX)
     assert asked and set(asked) == {False}
-    assert panel.acrylic is False
+    assert panel.blur is False
     assert surface_alpha(panel) == 255
 
 
@@ -87,7 +87,7 @@ def test_current_theme_takes_the_accent_from_qt(qtbot, monkeypatch):
     theme = navdeck_app.current_theme()
     qt_accent = QGuiApplication.palette().color(QPalette.ColorRole.Accent).name()
     assert theme["mode"] == "accent"
-    assert theme["surface"] == darken_until_readable(qt_accent)
+    assert theme["surface"] == darken_until_readable(qt_accent, theme["surface_opacity"])
 
 
 def test_update_look_recolours_panel_and_tray_only_when_it_changed(

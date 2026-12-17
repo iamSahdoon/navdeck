@@ -40,9 +40,9 @@ def get_appearance() -> Appearance:
 
 
 def apply_window_material(hwnd: int, translucent: bool) -> bool:
-    """Give the window square corners and, if translucent is True, Windows' acrylic background.
+    """Give the window square corners and, if translucent is True, Windows' blur behind it.
 
-    hwnd is the window's native id. Returns True only if acrylic is now on; any failure
+    hwnd is the window's native id. Returns True only if the blur is now on; any failure
     returns False, and the panel then draws a solid background.
     """
     raise NotImplementedError

@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**C10 — Update check** · Local (Windows) · Sonnet · branch `claude/c10-update-check`
+**F1 — Packaging, verification and release** · Local (Windows) · Opus · branch `claude/f1-release`
 
 ## Stages
 
@@ -27,8 +27,8 @@ All stages run **locally (Windows)**.
 | C9 | IDE picker, Settings and first launch | Sonnet | Done — 2026-12-15 · branch `claude/c9-settings-first-launch`, PR [#10](https://github.com/iamSahdoon/navdeck/pull/10), merged |
 | W1 | Windows IDE detection | Opus | Done — 2026-12-15 · branch `claude/w1-ide-detection`, PR [#11](https://github.com/iamSahdoon/navdeck/pull/11), merged |
 | W2 | Global hotkey, start with Windows, Explorer | Opus | Done — 2026-12-16 · branch `claude/w2-hotkey-startup`, PR [#12](https://github.com/iamSahdoon/navdeck/pull/12), merged |
-| W3 | Native Windows look | Opus | Done — 2026-12-18 · branch `claude/w3-native-look` (PR link is added to this row in C10) |
-| C10 | Update check | Sonnet | Not started |
+| W3 | Native Windows look | Opus | Done — 2026-12-18 · branch `claude/w3-native-look`, PR [#13](https://github.com/iamSahdoon/navdeck/pull/13), merged |
+| C10 | Update check (+ light blur look) | Sonnet | Done — 2026-12-18 · branch `claude/c10-update-check` (PR link is added to this row in F1) |
 | F1 | Packaging, verification and release | Opus | Not started |
 
 Status values: **Not started** · **In progress — stopped at step N: <what's next>** (so a new session can resume) · **Done** (with PR link and date).
@@ -143,11 +143,19 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-18 · W3 · Only the panel has acrylic; the message pop-up and menus stay solid `surface`. Acrylic has almost no tint of its own; the panel paints `surface` at `surface_opacity` on top, and fully solid whenever acrylic is off or failed · Small, short-lived windows; one see-through window is simpler · product_design_system §2
 - 2026-12-18 · W3 · Tray glyph: `tray-dark.svg` when the taskbar is light (light mode, or a High Contrast theme with a light Window colour), changing live with the panel (`theme["light_taskbar"]`, `Tray.apply_theme`) · design §3 · tray.py, theme.py
 - 2026-12-18 · W3 · Real checks of Windows' settings were done with Sabique's permission, each restored right after: accent on taskbar, Windows mode, Transparency effects, Show animations. High Contrast was **not** switched on (Sabique's choice); it is checked with offscreen renders of High Contrast Black and White colours, and the real switch stays for F1's M-high-contrast · Sabique's decision · —
+- 2026-12-18 · C10 · **Light blur, 80%.** The panel uses Windows' plain blur (`ACCENT_ENABLE_BLURBEHIND`, 3) instead of acrylic (4), with `surface_opacity` 0.80 (accent, dark) / 0.81 (light), so it shows a little of what is behind it; solid (1.0) with Transparency off or High Contrast, and solid if the call fails · Sabique's choice, after seeing the real panel over a bright window at several glass levels · product_design_system §2, requirements R19, architecture §5, tech_stack §6, CLAUDE.md §1
+- 2026-12-18 · C10 · Text stays readable over any window: `darken_until_readable(accent, opacity)` tests white text on the accent shown through at `opacity` over **white** (new helper `show_through`), so a Windows blue `#0078D4` becomes `#005699` (solid it stays `#0078D4`); dark `#202020` (8.5:1 over white) and light `#F3F3F3` (10.1:1 over black) already passed, so only the accent changed. A real run over a white window gave the predicted pixels exactly · The brief's worst case; with Transparency off the old, lighter rule still applies · product_design_system §2, theme.py
+- 2026-12-18 · C10 · `Panel.acrylic` is renamed `Panel.blur` (and the comments and log line say "blur") · The name would otherwise be wrong · panel.py
+- 2026-12-18 · C10 · Update check: versions are `x.y.z` with an optional "v" (compared as numbers, so 1.10.0 > 1.9.0); anything else, like `1.2.0-beta` or `nightly`, counts as "no answer" · Pre-releases are not offered as updates; the docs said only "semantic versioning" · requirements R26, update_check.py
+- 2026-12-18 · C10 · `fetch_latest_version(timeout, opener)` returns the tag without its "v" and never raises (offline, 404 for a private repository, 403, timeout, broken JSON, missing or odd tag → `None`, logged at INFO); the real private repository answered 404 → silent. The request sends only the User-Agent `NavDeck-update-check` · Tests give a fake opener, never the network · requirements R26
+- 2026-12-18 · C10 · `UpdateChecker` runs the fetch as a `QRunnable` on Qt's pool (as `folder_check` does) and answers through a private `_done` signal; the timer starts at 60 s and then switches to 24 h · One threading pattern for both background modules · architecture §6
+- 2026-12-18 · C10 · `app.announce_update()` always shows the Settings line, and notifies only when `notified_update` differs (saved at once); a restart with the same version shows the line but no banner, a newer one is announced again. *Download* opens `https://github.com/iamSahdoon/navdeck/releases/latest`, kept as one constant with the owner in `update_check.py`; the notification does nothing when clicked · R26 left both open · requirements R26, app.py
+- 2026-12-18 · C10 · The footer's update line is a `small` label "NavDeck 1.1.0 is available ·" plus a `small` *Download* link button (theme rule `#linkButton[small="true"]`), built from the one `footer_update` copy text · Keeps the design's single copy key · product_design_system §4.7
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
 
-- 2026-12-11 · C8 · Not wired yet, by design: `n_hotkey_taken` (W2, wired in W2), `n_update` (C10) (`n_first_launch` was wired in C9); window material and live theme changes (W3, done in W3) · Each needs what its own stage builds
+- 2026-12-11 · C8 · Not wired yet, by design: `n_hotkey_taken` (W2, wired in W2), `n_update` (C10, wired in C10) (`n_first_launch` was wired in C9); window material and live theme changes (W3, done in W3) · Each needs what its own stage builds
 - 2026-12-15 · C9 · For W2: the `change_hotkey` hook in `app.py` always says yes. W2 must register the hotkey there (return False when taken, keep the old one) and also decide what *Reset all settings* does when the default hotkey is taken (`SettingsView._reset` ignores the answer for now) · The real registration is W2's (done in W2: see Decisions 2026-12-16)
 - 2026-12-15 · C9 · For W1: IDE detection is still a stub, so on the real PC the first launch shows "No IDEs found" until W1; the picker's list, pre-selection (VS Code first) and Settings dropdown were checked with fake IDEs and with a Windows program added through Browse · W1 builds detection (done in W1)
 - 2026-12-15 · C9 · For W3: the Settings controls and picker radios use the theme's tokens only; check them in High Contrast with the real system colours (the toggle's On state swaps `text` and `surface`) · Seen in C9's renders (done in W3: see Decisions 2026-12-18)
@@ -155,6 +163,8 @@ Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · S
 - 2026-12-10 · C5 · For W3: in High Contrast the search box (Window colour on a Window-coloured surface, no border at rest) has no visible edge until it is focused; check it with the real system colours · Seen in C5's High Contrast render; the design gives the search box no rest border (done in W3: see Decisions 2026-12-18)
 
 - 2026-12-16 · W2 · For F1: Start with Windows can only be fully checked with the installed NavDeck.exe (sign out/in with the toggle on, then off — M-startup). W2 checked writing and removing the real Run value with a stand-in exe path, then left the list as it was · Running from source writes nothing by design (R01)
+
+- 2026-12-18 · C10 · For F1: M-update was checked with a simulated release (9.9.9) and the real private repository (404, silent); a real newer release can only be seen after the first public release exists. Also, Transparency effects was checked in the real window through a patched look, not by switching the Windows setting; the real switch stays for F1's M-look
 
 ## Open questions
 Questions waiting for Sabique. Format: `YYYY-MM-DD · Stage · Question · Options`.
