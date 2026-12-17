@@ -71,30 +71,46 @@ _LIGHT_TOKENS = {
     "missing_opacity": 0.55,
 }
 
-# High Contrast uses Windows' own "Window", "WindowText" and "GrayText" colours. Until stage W3
-# reads the real ones, these are the colours of Windows' default "High Contrast Black" theme.
-# Lines and borders use the text colour and there are no see-through overlays, so every edge
-# stays clearly visible.
-_HC_WINDOW = "#000000"
-_HC_WINDOW_TEXT = "#FFFFFF"
-_HC_GRAY_TEXT = "#3FF23F"
-_HIGH_CONTRAST_TOKENS = {
-    "surface": _HC_WINDOW,
-    "text": _HC_WINDOW_TEXT,
-    "text_secondary": _HC_GRAY_TEXT,
-    "hairline": _HC_WINDOW_TEXT,
-    "hover_overlay": "transparent",
-    "pressed_overlay": "transparent",
-    "hover_border": _HC_WINDOW_TEXT,
-    "pressed_border": _HC_WINDOW_TEXT,
-    "focus_border": _HC_WINDOW_TEXT,
-    "search_bg": _HC_WINDOW,
-    "search_text": _HC_WINDOW_TEXT,
-    "undo_bar_bg": _HC_WINDOW,  # solid system colour; the bar keeps its text readable
-    "warning_icon": _HC_WINDOW_TEXT,
-    "danger_text": _HC_WINDOW_TEXT,
-    "missing_opacity": 0.55,
+# High Contrast uses Windows' own colours (read by the platform layer). When they aren't known,
+# these are the colours of Windows' default "High Contrast Black" theme.
+DEFAULT_CONTRAST_COLORS = {
+    "window": "#000000",
+    "window_text": "#FFFFFF",
+    "gray_text": "#3FF23F",
+    "highlight": "#1AEBFF",
+    "highlight_text": "#000000",
 }
+
+
+def _high_contrast_tokens(colors: dict[str, str]) -> dict:
+    """The tokens for High Contrast, from Windows' colours (design system §2).
+
+    Lines and borders use the text colour and there are no see-through overlays, so every edge
+    stays clearly visible. As in Windows' own High Contrast look, the Highlight colour marks the
+    keyboard focus and the chosen menu item.
+    """
+    window, window_text = colors["window"], colors["window_text"]
+    return {
+        "surface": window,
+        "text": window_text,
+        "text_secondary": colors["gray_text"],
+        "hairline": window_text,
+        "hover_overlay": "transparent",
+        "pressed_overlay": "transparent",
+        "hover_border": window_text,
+        "pressed_border": window_text,
+        "focus_border": colors["highlight"],
+        "search_bg": window,
+        "search_text": window_text,
+        "search_border": window_text,  # the search box is Window on Window: it needs an edge
+        "menu_selected_bg": colors["highlight"],
+        "menu_selected_text": colors["highlight_text"],
+        "undo_bar_bg": window,  # solid system colour; the bar keeps its text readable
+        "warning_icon": window_text,
+        "danger_text": window_text,
+        "missing_opacity": 0.55,
+    }
+
 
 # --- Fixed tokens, the same on every surface ---------------------------------------------------
 # Label pills: pale background + dark text, readable on any accent. Label word -> (background, text).
@@ -211,6 +227,17 @@ def darken_until_readable(accent: str) -> str:
 # --- Building the theme ------------------------------------------------------------------------
 
 
+def _light_taskbar(theme: dict) -> bool:
+    """Whether Windows' taskbar is light, so the tray needs the dark glyph (design system §3).
+
+    The taskbar follows the same Windows settings as the panel: light in light mode, and in
+    High Contrast as light or dark as the theme's Window colour.
+    """
+    if theme["mode"] == MODE_HIGH_CONTRAST:
+        return _relative_luminance(theme["surface"]) > 0.5
+    return theme["mode"] == MODE_LIGHT
+
+
 def pick_mode(appearance: Appearance) -> str:
     """Choose the surface mode from Windows' settings (design system §2)."""
     if appearance.high_contrast:
@@ -224,8 +251,8 @@ def pick_mode(appearance: Appearance) -> str:
 
 
 def build_theme(appearance: Appearance) -> dict:
-    """Return every colour token for the current Windows look, plus "mode", "surface_opacity"
-    and "animations" (False when Windows' "Show animations" is off).
+    """Return every colour token for the current Windows look, plus "mode", "surface_opacity",
+    "animations" (False when Windows' "Show animations" is off) and "light_taskbar".
 
     "surface_opacity" is how opaque the surface is drawn over acrylic: 0.94 (accent, dark) or
     0.95 (light), and 1.0 (solid) when Transparency effects is off or High Contrast is on.
@@ -240,12 +267,18 @@ def build_theme(appearance: Appearance) -> dict:
     elif mode == MODE_LIGHT:
         theme = dict(_LIGHT_TOKENS)
     else:
-        theme = dict(_HIGH_CONTRAST_TOKENS)
+        theme = _high_contrast_tokens(appearance.contrast_colors or DEFAULT_CONTRAST_COLORS)
 
     if mode in (MODE_ACCENT, MODE_DARK):
         theme["undo_bar_bg"] = darken(theme["surface"], UNDO_BAR_DARKEN)
+    if mode != MODE_HIGH_CONTRAST:
+        # Only High Contrast needs these to differ from the normal look (see above).
+        theme["search_border"] = "transparent"
+        theme["menu_selected_bg"] = theme["hover_overlay"]
+        theme["menu_selected_text"] = theme["text"]
 
     theme["mode"] = mode
+    theme["light_taskbar"] = _light_taskbar(theme)
     theme["animations"] = appearance.animations
     if mode == MODE_HIGH_CONTRAST or not appearance.transparency:
         theme["surface_opacity"] = 1.0
@@ -278,7 +311,7 @@ QWidget {{
 QLineEdit {{
     background: {theme["search_bg"]};
     color: {theme["search_text"]};
-    border: {SIZES["hairline_width"]}px solid transparent;
+    border: {SIZES["hairline_width"]}px solid {theme["search_border"]};
     border-radius: {SIZES["radius"]}px;
     padding: 0px 4px;
 }}
@@ -405,7 +438,8 @@ QMenu#ideMenu::item {{
     padding-left: 35px;
 }}
 QMenu::item:selected {{
-    background: {theme["hover_overlay"]};
+    background: {theme["menu_selected_bg"]};
+    color: {theme["menu_selected_text"]};
 }}
 QMenu::item:pressed {{
     background: {theme["pressed_overlay"]};
@@ -446,7 +480,10 @@ QMenu::item:pressed {{
     border: {focus};
 }}
 #ideRow:hover, #ideRow[active="true"] {{
-    background: {theme["hover_overlay"]};
+    background: {theme["menu_selected_bg"]};
+}}
+#ideRow[active="true"] #ideChoice {{
+    color: {theme["menu_selected_text"]};
 }}
 #ideChoice {{
     background: transparent;
@@ -455,7 +492,8 @@ QMenu::item:pressed {{
     padding: 0px 8px 0px 11px;  /* + the menu's 1 px border: icons 12 px from its edge */
 }}
 #ideChoice:focus {{
-    background: {theme["hover_overlay"]};
+    background: {theme["menu_selected_bg"]};
+    color: {theme["menu_selected_text"]};
 }}
 /* IDE picker (design §4.6): a bordered list of 36 px radio rows. */
 #pickerList {{

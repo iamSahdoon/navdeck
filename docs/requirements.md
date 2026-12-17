@@ -301,7 +301,8 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - Text contrast is always at least 4.5:1; the surface is adjusted if needed. The one exception is the faded missing tile (see R28).
 - **Material:** Windows acrylic at ~90–95% opacity; fully solid when Windows "Transparency effects" is off or acrylic is unavailable.
 - **Corners:** square on Windows 10 and Windows 11.
-- **High Contrast mode:** no acrylic, no accent; Windows high-contrast colours with solid borders.
+- **High Contrast mode:** no acrylic, no accent; Windows high-contrast colours with solid borders. Windows' own colours are read; as in Windows' High Contrast look, Highlight marks the keyboard focus and the chosen menu item (decided 2026-12-18, W3).
+- **Live (built in W3):** accent, dark/light, accent on taskbar, Transparency and High Contrast change the open panel at once (Windows announces them); Show animations is re-read each time the panel opens. The tray glyph turns dark on a light taskbar.
 - Exact tokens, sizes and states: `product_design_system.md`.
 
 **Acceptance criteria**

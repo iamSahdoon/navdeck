@@ -51,11 +51,69 @@ def test_unsupported_returns_safe_defaults():
     assert unsupported.set_start_with_windows(True, None) is None
 
 
-def test_windows_stubs_give_the_fallback_answers_and_log(caplog):
-    with caplog.at_level(logging.INFO):
-        assert windows.get_appearance() == unsupported.get_appearance()
+# --- Windows' look (W3) ------------------------------------------------------------------------
+
+
+def fake_personalize(monkeypatch, values: dict[str, int], high_contrast: bool = False) -> None:
+    """Make get_appearance() read these Personalize values instead of the real registry."""
+    monkeypatch.setattr(
+        windows, "_read_personalize", lambda name, default: values.get(name, default)
+    )
+    monkeypatch.setattr(windows, "_high_contrast_on", lambda: high_contrast)
+
+
+def test_windows_look_is_read_from_the_personalize_values(monkeypatch):
+    fake_personalize(
+        monkeypatch, {"SystemUsesLightTheme": 0, "ColorPrevalence": 1, "EnableTransparency": 0}
+    )
+    look = windows.get_appearance()
+    assert (look.dark_mode, look.accent_on_taskbar, look.transparency) == (True, True, False)
+    assert look.accent is None  # app.py fills it in from Qt
+    assert look.high_contrast is False and look.contrast_colors is None
+
+
+def test_accent_on_taskbar_left_on_in_light_mode_does_not_count(monkeypatch):
+    # Windows greys the setting out in light mode but keeps the old value.
+    fake_personalize(monkeypatch, {"SystemUsesLightTheme": 1, "ColorPrevalence": 1})
+    look = windows.get_appearance()
+    assert look.dark_mode is False
+    assert look.accent_on_taskbar is False
+
+
+def test_missing_values_count_as_windows_defaults(monkeypatch):
+    fake_personalize(monkeypatch, {})
+    look = windows.get_appearance()
+    assert (look.dark_mode, look.accent_on_taskbar, look.transparency) == (True, False, True)
+
+
+def test_high_contrast_brings_windows_own_colours(monkeypatch):
+    fake_personalize(monkeypatch, {}, high_contrast=True)
+    look = windows.get_appearance()
+    assert look.high_contrast is True
+    assert set(look.contrast_colors) == {
+        "window",
+        "window_text",
+        "gray_text",
+        "highlight",
+        "highlight_text",
+    }
+
+
+def test_reading_the_real_look_works():
+    look = windows.get_appearance()
+    assert isinstance(look.dark_mode, bool) and isinstance(look.animations, bool)
+    colors = windows._system_colors()
+    assert all(len(value) == 7 and value.startswith("#") for value in colors.values())
+
+
+def test_material_on_a_window_that_does_not_exist_fails_safely(caplog):
+    with caplog.at_level(logging.WARNING):
         assert windows.apply_window_material(0, True) is False
-    assert "get_appearance: not implemented yet" in caplog.text
+    assert "acrylic is not available" in caplog.text
+
+
+def test_asking_for_a_solid_window_never_reports_acrylic():
+    assert windows.apply_window_material(0, False) is False
 
 
 # --- IDE detection on Windows (W1) ----------------------------------------------------------

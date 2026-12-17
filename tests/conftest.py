@@ -126,6 +126,7 @@ def launcher(monkeypatch, fake_platform) -> FakeLauncher:
     monkeypatch.setattr(ide_launcher, "launch", fake)
     monkeypatch.setattr(platform, "detect_ides", fake_platform.detect_ides)
     monkeypatch.setattr(platform, "open_in_file_manager", fake_platform.open_in_file_manager)
+    monkeypatch.setattr(platform, "apply_window_material", fake_platform.apply_window_material)
     return fake
 
 

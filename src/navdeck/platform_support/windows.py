@@ -1,9 +1,8 @@
 """The Windows platform: everything that needs Windows itself (registry, Windows API calls).
 
-This is the only file allowed to import winreg and ctypes. IDE detection (W1), the global hotkey,
-start with Windows and File Explorer (W2) are real; the look (get_appearance,
-apply_window_material) is still a stub that logs "not implemented yet" and gives the same answer
-as unsupported.py, until W3. Contract: base.py.
+This is the only file allowed to import winreg and ctypes. It finds the IDEs (W1), registers the
+global hotkey, starts NavDeck with Windows, opens File Explorer (W2), reads Windows' look and gives
+the panel acrylic and square corners (W3). Contract: base.py.
 """
 
 import ctypes
@@ -11,6 +10,7 @@ import glob
 import json
 import logging
 import os
+import sys
 import winreg
 from collections.abc import Callable
 from ctypes import wintypes
@@ -21,7 +21,6 @@ from PySide6.QtCore import QAbstractNativeEventFilter, QCoreApplication
 from navdeck import ide_launcher
 from navdeck.hotkey import windows_codes
 from navdeck.models import Appearance, IdeInfo
-from navdeck.platform_support import unsupported
 
 log = logging.getLogger(__name__)
 
@@ -32,6 +31,15 @@ _user32.RegisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.UINT, w
 _user32.RegisterHotKey.restype = wintypes.BOOL
 _user32.UnregisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int]
 _user32.UnregisterHotKey.restype = wintypes.BOOL
+_user32.SystemParametersInfoW.argtypes = [
+    wintypes.UINT,
+    wintypes.UINT,
+    ctypes.c_void_p,
+    wintypes.UINT,
+]
+_user32.SystemParametersInfoW.restype = wintypes.BOOL
+_user32.GetSysColor.argtypes = [ctypes.c_int]
+_user32.GetSysColor.restype = wintypes.DWORD
 
 _WM_HOTKEY = 0x0312  # the message Windows sends when a registered hotkey is pressed
 _MOD_NOREPEAT = 0x4000  # holding the keys down sends one message, not a stream of them
@@ -40,6 +48,76 @@ _HOTKEY_ID = 1  # NavDeck has one hotkey, so one fixed id is enough
 # Start with Windows: the current user's start-up list (no admin rights needed) and our value.
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 _RUN_VALUE = "NavDeck"
+
+# Windows' look (design system §2): the "Colors" page of Settings writes these values.
+_PERSONALIZE_KEY = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+_SPI_GETHIGHCONTRAST = 0x0042
+_SPI_GETCLIENTAREAANIMATION = 0x1042  # "Show animations in Windows"
+_HCF_HIGHCONTRASTON = 0x1
+# GetSysColor numbers of the colours a High Contrast theme defines.
+_SYSTEM_COLORS = {
+    "window": 5,  # COLOR_WINDOW
+    "window_text": 8,  # COLOR_WINDOWTEXT
+    "highlight": 13,  # COLOR_HIGHLIGHT
+    "highlight_text": 14,  # COLOR_HIGHLIGHTTEXT
+    "gray_text": 17,  # COLOR_GRAYTEXT
+}
+
+# Acrylic and corners. SetWindowCompositionAttribute is the call Windows' own shell uses for
+# acrylic; it isn't documented, so every step checks for failure and the panel can draw solid.
+_WCA_ACCENT_POLICY = 19
+_ACCENT_DISABLED = 0
+_ACCENT_ENABLE_ACRYLICBLURBEHIND = 4
+_ACRYLIC_TINT = 0x01000000  # #AABBGGRR: almost no tint of its own; the panel paints the surface
+_DWMWA_WINDOW_CORNER_PREFERENCE = 33  # Windows 11 only
+_DWMWCP_DONOTROUND = 1
+_WINDOWS_11_BUILD = 22000
+
+
+class _HighContrast(ctypes.Structure):
+    """Windows' HIGHCONTRASTW structure: whether High Contrast is on."""
+
+    _fields_ = [
+        ("cbSize", wintypes.UINT),
+        ("dwFlags", wintypes.DWORD),
+        ("lpszDefaultScheme", wintypes.LPWSTR),
+    ]
+
+
+class _AccentPolicy(ctypes.Structure):
+    """Windows' ACCENT_POLICY structure: which effect to draw behind a window."""
+
+    _fields_ = [
+        ("AccentState", ctypes.c_int),
+        ("AccentFlags", ctypes.c_int),
+        ("GradientColor", wintypes.DWORD),
+        ("AnimationId", ctypes.c_int),
+    ]
+
+
+class _CompositionData(ctypes.Structure):
+    """Windows' WINDOWCOMPOSITIONATTRIBDATA structure: one setting and where its value is."""
+
+    _fields_ = [
+        ("Attribute", ctypes.c_int),
+        ("Data", ctypes.c_void_p),
+        ("SizeOfData", ctypes.c_size_t),
+    ]
+
+
+# Undocumented, so a Windows without it is handled: None, and the panel draws solid.
+_set_composition = getattr(_user32, "SetWindowCompositionAttribute", None)
+if _set_composition is not None:
+    _set_composition.argtypes = [wintypes.HWND, ctypes.POINTER(_CompositionData)]
+    _set_composition.restype = wintypes.BOOL
+_dwmapi = ctypes.WinDLL("dwmapi")  # the Desktop Window Manager: draws every window's frame
+_dwmapi.DwmSetWindowAttribute.argtypes = [
+    wintypes.HWND,
+    wintypes.DWORD,
+    ctypes.c_void_p,
+    wintypes.DWORD,
+]
+_dwmapi.DwmSetWindowAttribute.restype = ctypes.c_long  # HRESULT: 0 = worked
 
 # Windows' installed-programs list ("Apps & features"), one sub-key per program.
 _UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
@@ -51,11 +129,6 @@ _UNINSTALL_PLACES = [
     (winreg.HKEY_LOCAL_MACHINE, winreg.KEY_WOW64_64KEY),
     (winreg.HKEY_LOCAL_MACHINE, winreg.KEY_WOW64_32KEY),
 ]
-
-
-def _not_implemented_yet(name: str) -> None:
-    """Log that a Windows function is still a stub, so its effect isn't silently missing."""
-    log.info("%s: not implemented yet on Windows; using the fallback", name)
 
 
 def detect_ides() -> list[IdeInfo]:
@@ -142,15 +215,91 @@ def _product_version(install_folder: Path) -> str:
 
 
 def get_appearance() -> Appearance:
-    """Read Windows' look. Stub until W3: returns the "nothing known" look."""
-    _not_implemented_yet("get_appearance")
-    return unsupported.get_appearance()
+    """Read Windows' look now (R19). The accent colour is left as None: app.py takes it from
+    Qt's palette. A value Windows hasn't written yet counts as Windows' default."""
+    dark_mode = _read_personalize("SystemUsesLightTheme", 0) == 0  # Windows 10's default: dark
+    high_contrast = _high_contrast_on()
+    return Appearance(
+        accent=None,
+        # Windows shows the accent on Start and the taskbar only in dark mode, even if the
+        # value was left on when the user switched to light mode.
+        accent_on_taskbar=dark_mode and _read_personalize("ColorPrevalence", 0) == 1,
+        dark_mode=dark_mode,
+        transparency=_read_personalize("EnableTransparency", 1) == 1,
+        high_contrast=high_contrast,
+        animations=_animations_on(),
+        contrast_colors=_system_colors() if high_contrast else None,
+    )
+
+
+def _read_personalize(value_name: str, default: int) -> int:
+    """One number from the Personalize registry key, or `default` if it isn't there."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _PERSONALIZE_KEY) as key:
+            value, _value_type = winreg.QueryValueEx(key, value_name)
+    except OSError:
+        return default
+    return value if isinstance(value, int) else default
+
+
+def _high_contrast_on() -> bool:
+    """Whether a High Contrast theme is on."""
+    info = _HighContrast()
+    info.cbSize = ctypes.sizeof(_HighContrast)
+    if not _user32.SystemParametersInfoW(_SPI_GETHIGHCONTRAST, info.cbSize, ctypes.byref(info), 0):
+        return False
+    return bool(info.dwFlags & _HCF_HIGHCONTRASTON)
+
+
+def _animations_on() -> bool:
+    """Whether "Show animations in Windows" is on (on if Windows can't say)."""
+    enabled = wintypes.BOOL(True)
+    _user32.SystemParametersInfoW(_SPI_GETCLIENTAREAANIMATION, 0, ctypes.byref(enabled), 0)
+    return bool(enabled.value)
+
+
+def _system_colors() -> dict[str, str]:
+    """The current theme's system colours as "#RRGGBB" (the High Contrast colours, R19)."""
+    colors = {}
+    for name, number in _SYSTEM_COLORS.items():
+        value = _user32.GetSysColor(number)  # 0x00BBGGRR: blue in the high byte
+        red, green, blue = value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF
+        colors[name] = f"#{red:02X}{green:02X}{blue:02X}"
+    return colors
 
 
 def apply_window_material(hwnd: int, translucent: bool) -> bool:
-    """Square corners and acrylic. Stub until W3: returns False (solid background)."""
-    _not_implemented_yet("apply_window_material")
-    return unsupported.apply_window_material(hwnd, translucent)
+    """Square corners, and acrylic behind the window when `translucent` (R19).
+
+    Returns True only if acrylic is now on; False (any failure, or not translucent) means the
+    panel must draw its surface solid.
+    """
+    if sys.getwindowsversion().build >= _WINDOWS_11_BUILD:
+        _square_corners(hwnd)
+    state = _ACCENT_ENABLE_ACRYLICBLURBEHIND if translucent else _ACCENT_DISABLED
+    policy = _AccentPolicy(state, 0, _ACRYLIC_TINT, 0)
+    data = _CompositionData(
+        _WCA_ACCENT_POLICY,
+        ctypes.cast(ctypes.byref(policy), ctypes.c_void_p),
+        ctypes.sizeof(policy),
+    )
+    worked = _set_composition is not None and bool(_set_composition(hwnd, ctypes.byref(data)))
+    if translucent and not worked:
+        log.warning("acrylic is not available; the panel is drawn solid")
+    return translucent and worked
+
+
+def _square_corners(hwnd: int) -> None:
+    """Ask Windows 11 not to round the window's corners (design: square everywhere)."""
+    preference = ctypes.c_int(_DWMWCP_DONOTROUND)
+    result = _dwmapi.DwmSetWindowAttribute(
+        hwnd,
+        _DWMWA_WINDOW_CORNER_PREFERENCE,
+        ctypes.byref(preference),
+        ctypes.sizeof(preference),
+    )
+    if result != 0:  # not S_OK; the corners just stay as Windows draws them
+        log.info("square corners not applied (Windows error %#x)", result & 0xFFFFFFFF)
 
 
 class _HotkeyFilter(QAbstractNativeEventFilter):
