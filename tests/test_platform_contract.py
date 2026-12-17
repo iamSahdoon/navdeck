@@ -3,6 +3,8 @@
 import inspect
 import logging
 import sys
+import threading
+import uuid
 from pathlib import Path
 
 import pytest
@@ -53,9 +55,6 @@ def test_windows_stubs_give_the_fallback_answers_and_log(caplog):
     with caplog.at_level(logging.INFO):
         assert windows.get_appearance() == unsupported.get_appearance()
         assert windows.apply_window_material(0, True) is False
-        assert windows.start_hotkey("Ctrl+Alt+P", lambda: None) is False
-        assert windows.stop_hotkey() is None
-        assert windows.set_start_with_windows(True, None) is None
     assert "get_appearance: not implemented yet" in caplog.text
 
 
@@ -127,7 +126,7 @@ def test_reading_the_real_installed_programs_list_works():
         assert isinstance(name, str) and isinstance(version, str)
 
 
-def test_open_in_file_manager_asks_qt_to_open_the_folder(monkeypatch, tmp_path):
+def test_unsupported_opens_the_folder_through_qt(monkeypatch, tmp_path):
     opened = []
 
     class FakeDesktopServices:
@@ -139,9 +138,108 @@ def test_open_in_file_manager_asks_qt_to_open_the_folder(monkeypatch, tmp_path):
 
     monkeypatch.setattr(unsupported, "QDesktopServices", FakeDesktopServices)
     folder = tmp_path / "my project ü"
-    windows.open_in_file_manager(folder)
     unsupported.open_in_file_manager(folder)
-    assert [Path(url.toLocalFile()) for url in opened] == [folder, folder]
+    assert [Path(url.toLocalFile()) for url in opened] == [folder]
+
+
+# --- File Explorer, start with Windows and the hotkey on Windows (W2) -----------------------
+
+
+def test_windows_opens_the_folder_with_explorer(monkeypatch, tmp_path):
+    opened = []
+    monkeypatch.setattr(windows.os, "startfile", opened.append)  # no real Explorer window
+    folder = tmp_path / "my project ü"
+    windows.open_in_file_manager(folder)
+    assert opened == [folder]
+
+
+def test_a_folder_explorer_cannot_open_is_logged_not_raised(tmp_path, caplog):
+    windows.open_in_file_manager(tmp_path / "gone")  # the real call: the folder doesn't exist
+    assert "could not open" in caplog.text
+
+
+@pytest.fixture
+def run_key(monkeypatch):
+    """A throw-away registry key standing in for Windows' real start-up list; deleted after."""
+    key = rf"Software\NavDeck-test-{uuid.uuid4().hex}"
+    monkeypatch.setattr(windows, "_RUN_KEY", key)
+    yield key
+    try:
+        windows.winreg.DeleteKey(windows.winreg.HKEY_CURRENT_USER, key)
+    except FileNotFoundError:
+        pass
+
+
+def read_run_value(key: str, name: str = "NavDeck") -> str | None:
+    """The text of one value in the test key, or None if it isn't there."""
+    try:
+        with windows.winreg.OpenKey(windows.winreg.HKEY_CURRENT_USER, key) as run:
+            return windows.winreg.QueryValueEx(run, name)[0]
+    except FileNotFoundError:
+        return None
+
+
+def test_start_with_windows_writes_and_removes_only_its_own_value(run_key):
+    exe = Path(r"C:\Program Files\NavDeck\NavDeck.exe")
+    windows.set_start_with_windows(True, exe)
+    with windows.winreg.OpenKey(
+        windows.winreg.HKEY_CURRENT_USER, run_key, 0, windows.winreg.KEY_SET_VALUE
+    ) as run:
+        windows.winreg.SetValueEx(run, "Other", 0, windows.winreg.REG_SZ, "other.exe")
+    assert read_run_value(run_key) == r'"C:\Program Files\NavDeck\NavDeck.exe"'
+
+    windows.set_start_with_windows(False, exe)
+    assert read_run_value(run_key) is None
+    assert read_run_value(run_key, "Other") == "other.exe"  # another program's entry stays
+    windows.set_start_with_windows(False, exe)  # removing twice is fine
+    with windows.winreg.OpenKey(
+        windows.winreg.HKEY_CURRENT_USER, run_key, 0, windows.winreg.KEY_SET_VALUE
+    ) as run:
+        windows.winreg.DeleteValue(run, "Other")
+
+
+def test_start_with_windows_from_source_changes_nothing(run_key, caplog):
+    with caplog.at_level(logging.INFO):
+        windows.set_start_with_windows(True, None)
+    assert read_run_value(run_key) is None
+    assert "running from source" in caplog.text
+
+
+# An unusual shortcut, so the tests don't fight with a hotkey a real program uses.
+TEST_HOTKEY = "Ctrl+Alt+Shift+F11"
+
+
+def test_the_registered_hotkey_calls_back_when_windows_reports_it(qtbot):
+    presses = []
+    if not windows.start_hotkey(TEST_HOTKEY, lambda: presses.append(1)):
+        pytest.skip(f"another program uses {TEST_HOTKEY} on this PC")
+    try:
+        # Post the message Windows sends for a hotkey press to this thread, as Windows would.
+        thread = threading.get_native_id()
+        windows._user32.PostThreadMessageW(thread, windows._WM_HOTKEY, windows._HOTKEY_ID, 0)
+        qtbot.waitUntil(lambda: presses == [1], timeout=1000)
+    finally:
+        windows.stop_hotkey()
+    windows.stop_hotkey()  # stopping twice is fine
+    assert windows._hotkey_filter is None
+
+
+def test_a_hotkey_another_program_has_is_refused_and_keeps_its_owner(qtbot):
+    modifiers, key = windows.windows_codes(TEST_HOTKEY)
+    other_id = 99  # stands in for another program holding the same shortcut
+    if not windows._user32.RegisterHotKey(None, other_id, modifiers, key):
+        pytest.skip(f"another program uses {TEST_HOTKEY} on this PC")
+    try:
+        assert windows.start_hotkey(TEST_HOTKEY, lambda: None) is False
+        assert windows._hotkey_filter is None
+    finally:
+        windows._user32.UnregisterHotKey(None, other_id)
+    assert windows.start_hotkey(TEST_HOTKEY, lambda: None) is True  # free again
+    windows.stop_hotkey()
+
+
+def test_an_invalid_hotkey_text_is_not_registered(qtbot):
+    assert windows.start_hotkey("Win+P", lambda: None) is False
 
 
 def test_fake_platform_records_what_the_app_asked_for(fake_platform):

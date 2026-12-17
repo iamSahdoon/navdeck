@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**W2 — Global hotkey, start with Windows, Explorer** · Local (Windows) · Opus · branch `claude/w2-hotkey-startup`
+**W3 — Native Windows look** · Local (Windows) · Opus · branch `claude/w3-native-look`
 
 ## Stages
 
@@ -25,8 +25,8 @@ All stages run **locally (Windows)**.
 | C7 | Opening projects, IDE menus and missing folders | Sonnet | Done — 2026-12-11 · branch `claude/c7-open-projects`, PR [#8](https://github.com/iamSahdoon/navdeck/pull/8), merged |
 | C8 | Tray, positioning, motion, single copy, notifications | Opus | Done — 2026-12-11 · branch `claude/c8-tray-panel`, PR [#9](https://github.com/iamSahdoon/navdeck/pull/9), merged |
 | C9 | IDE picker, Settings and first launch | Sonnet | Done — 2026-12-15 · branch `claude/c9-settings-first-launch`, PR [#10](https://github.com/iamSahdoon/navdeck/pull/10), merged |
-| W1 | Windows IDE detection | Opus | Done — 2026-12-15 · branch `claude/w1-ide-detection` (PR link is added to this row in W2) |
-| W2 | Global hotkey, start with Windows, Explorer | Opus | Not started |
+| W1 | Windows IDE detection | Opus | Done — 2026-12-15 · branch `claude/w1-ide-detection`, PR [#11](https://github.com/iamSahdoon/navdeck/pull/11), merged |
+| W2 | Global hotkey, start with Windows, Explorer | Opus | Done — 2026-12-16 · branch `claude/w2-hotkey-startup` (PR link is added to this row in W3) |
 | W3 | Native Windows look | Opus | Not started |
 | C10 | Update check | Sonnet | Not started |
 | F1 | Packaging, verification and release | Opus | Not started |
@@ -128,15 +128,25 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-15 · W1 · Old JetBrains Toolbox 1.x installs (`%LOCALAPPDATA%\JetBrains\Toolbox\apps\…`) are not searched, only the folders architecture §5 lists (Toolbox 2.x uses `%LOCALAPPDATA%\Programs`) · Doc scope; old layout names folders by build codes · architecture §5
 - 2026-12-15 · W1 · Settings spacing (Sabique's C9 report): the Default IDE button now has its icon 12 px from the left edge, 8 px to the name, ▾ ending 13 px from the right, the same in the focus state; the list's icons at 12, names and *Browse for IDE…* at 36, ✓ ending 13 px from the right and every ✓ in one column; picker rows ring at 12, 8 px to the icon, 8 px to the name, long names cut with "…". Two Qt limits needed small code: Qt ignores a menu button's padding once its ▾ is styled, so `DropdownButton` paints its own ▾ (Fluent chevron); and Qt's icon-to-text gap is a fixed 4 px, so icons get 4 transparent pixels (`set_spaced_icon`) · Measured pixel by pixel in renders · design §4.6/§4.7
 
+- 2026-12-16 · W2 · Hotkey: `RegisterHotKey` with no window (Windows posts `WM_HOTKEY` to the UI thread) and `MOD_NOREPEAT` (holding the keys toggles once); one fixed id; a new `start_hotkey` replaces the old one. The text → numbers mapping is the pure `hotkey.windows_codes()` · No thread, no hidden window; the mapping is tested anywhere · architecture §5, requirements R04
+- 2026-12-16 · W2 · A new hotkey from Settings goes through `app.switch_hotkey(new, old, panel.toggle)`: if Windows refuses the new one, the old one is registered again, so it keeps working (R18 "the old hotkey stays") · `start_hotkey` unregisters first, so the old one must be put back · architecture §8
+- 2026-12-16 · W2 · *Reset all settings* while another app has Ctrl+Alt+P: Start with Windows and the default IDE are reset, the current hotkey stays (it still works) and the "in use" line shows under the recorder; "Settings reset" still shows (C9's open question) · Matches R18's rule that a refused hotkey keeps the old one; never leaves NavDeck with no working hotkey · requirements R27
+- 2026-12-16 · W2 · Only the clash notification opens Settings when clicked (`tray.notify(text, click_opens_settings=True)`); other notifications ignore clicks · R04; a click on "Opening …" must not open Settings · requirements R04, architecture §8
+- 2026-12-16 · W2 · Pressing NavDeck's own current hotkey while the recorder is listening ends recording without a change (the panel stays open). Windows hands a registered shortcut to its owner, never to the recorder, so a shortcut another app registered can't be recorded at all; "in use" shows mainly for the two Reset links · Seen as a gap while building: the hotkey would otherwise hide the panel mid-recording · requirements R18
+- 2026-12-16 · W2 · Start with Windows from source changes nothing either way (on or off) and logs "running from source, not installed; skipped"; installed, it writes `"<exe path>"` in quotes to `HKCU\…\Run\NavDeck` or deletes only that value · R01 "no effect from source"; quotes keep paths with spaces whole · architecture §5
+- 2026-12-16 · W2 · *Open folder in File Explorer* uses `os.startfile(folder)`; an error (folder gone in the meantime) is logged, never shown · architecture §5
+
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
 
-- 2026-12-11 · C8 · Not wired yet, by design: `n_hotkey_taken` (W2), `n_update` (C10) (`n_first_launch` was wired in C9); window material and live theme changes (W3) · Each needs what its own stage builds
-- 2026-12-15 · C9 · For W2: the `change_hotkey` hook in `app.py` always says yes. W2 must register the hotkey there (return False when taken, keep the old one) and also decide what *Reset all settings* does when the default hotkey is taken (`SettingsView._reset` ignores the answer for now) · The real registration is W2's
+- 2026-12-11 · C8 · Not wired yet, by design: `n_hotkey_taken` (W2, wired in W2), `n_update` (C10) (`n_first_launch` was wired in C9); window material and live theme changes (W3) · Each needs what its own stage builds
+- 2026-12-15 · C9 · For W2: the `change_hotkey` hook in `app.py` always says yes. W2 must register the hotkey there (return False when taken, keep the old one) and also decide what *Reset all settings* does when the default hotkey is taken (`SettingsView._reset` ignores the answer for now) · The real registration is W2's (done in W2: see Decisions 2026-12-16)
 - 2026-12-15 · C9 · For W1: IDE detection is still a stub, so on the real PC the first launch shows "No IDEs found" until W1; the picker's list, pre-selection (VS Code first) and Settings dropdown were checked with fake IDEs and with a Windows program added through Browse · W1 builds detection (done in W1)
 - 2026-12-15 · C9 · For W3: the Settings controls and picker radios use the theme's tokens only; check them in High Contrast with the real system colours (the toggle's On state swaps `text` and `surface`) · Seen in C9's renders
 - 2026-12-11 · C8 · For W3: in High Contrast the menu highlight is invisible (`hover_overlay` is `transparent`) · Seen again in C8's menu renders; check with the real system colours
 - 2026-12-10 · C5 · For W3: in High Contrast the search box (Window colour on a Window-coloured surface, no border at rest) has no visible edge until it is focused; check it with the real system colours · Seen in C5's High Contrast render; the design gives the search box no rest border
+
+- 2026-12-16 · W2 · For F1: Start with Windows can only be fully checked with the installed NavDeck.exe (sign out/in with the toggle on, then off — M-startup). W2 checked writing and removing the real Run value with a stand-in exe path, then left the list as it was · Running from source writes nothing by design (R01)
 
 ## Open questions
 Questions waiting for Sabique. Format: `YYYY-MM-DD · Stage · Question · Options`.

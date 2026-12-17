@@ -118,6 +118,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - The hotkey only opens/hides the panel. Opening a project is done from the panel.
 - If the hotkey is already used by another app when NavDeck starts: NavDeck starts normally and shows **one** notification per start: "Ctrl+Alt+P is used by another app. Choose a different shortcut in Settings." Clicking the notification opens the Settings screen.
 - Changeable in Settings (R18).
+- Details (decided 2026-12-16, W2): holding the keys down toggles once (no auto-repeat). Only a click on the clash notification opens Settings; clicks on other notifications do nothing.
 
 **Acceptance criteria**
 - Given NavDeck is running and the panel is hidden, when the user presses Ctrl+Alt+P in any app, then the panel opens with focus in the search box.
@@ -284,6 +285,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - Invalid combination → "Use Ctrl or Alt with one letter, number or F-key." and the old hotkey stays.
 - Combination used by another app → "That shortcut is in use by another app. Try another." and the old hotkey stays.
 - A valid new hotkey replaces the old one immediately and is saved.
+- Details (decided 2026-12-16, W2): Windows gives a shortcut another app has registered straight to that app, so the recorder never sees it; "in use" therefore shows mainly for *Reset to Ctrl+Alt+P* and *Reset all settings* while another app has Ctrl+Alt+P. Pressing NavDeck's own current hotkey while recording just ends recording (nothing changes, the panel stays open).
 
 **Acceptance criteria**
 - When the user records Ctrl+Shift+K, then the old hotkey stops working, the new one toggles the panel, and the tray tooltip updates.
@@ -375,6 +377,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 
 ### R27 — Reset all settings
 - *Reset all settings* on the Settings screen restores Start with Windows (on), hotkey (Ctrl+Alt+P) and default IDE (re-chosen by the fixed order). Projects and custom IDEs are kept. No confirmation dialog; the Settings screen shows "Settings reset".
+- If another app has Ctrl+Alt+P (decided 2026-12-16, W2): the other two settings are reset, the current hotkey stays (it still works) and the "That shortcut is in use by another app. Try another." line shows under the recorder.
 
 ### R28 — Accessibility
 - Full keyboard use (R21).

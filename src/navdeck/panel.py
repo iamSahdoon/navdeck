@@ -598,6 +598,12 @@ class Panel(QWidget):
     def toggle(self) -> None:
         """The hotkey (W2): like a tray click, but a panel behind another window comes forward
         instead of hiding (R04)."""
+        recorder = self.settings_view.recorder
+        if recorder.recording and self.isActiveWindow():
+            # Windows hands our own hotkey to us, never to the recorder: the user pressed the
+            # current hotkey as the "new" one, so recording simply ends and nothing changes.
+            recorder.set_hotkey(recorder.hotkey)
+            return
         if self.is_open() and self.isActiveWindow():
             self.hide_panel()
         else:

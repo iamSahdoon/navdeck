@@ -543,3 +543,23 @@ def test_hammering_screens_and_keys_ends_in_a_consistent_state(
     assert not panel.grid.isVisible()
     assert panel.width() == 420
     assert panel.store.settings.hotkey == DEFAULT_HOTKEY
+
+
+def test_reset_keeps_the_current_hotkey_when_ctrl_alt_p_is_taken(
+    qtbot, fake_platform, data_folder, ides, hook
+):
+    panel = settings_panel(qtbot, fake_platform, data_folder, ides, hook)
+    view = panel.settings_view
+    panel.store.set_start_with_windows(False)
+    record(view, Qt.Key.Key_K, CTRL | SHIFT)
+    view.refresh()
+    hook.free = False  # another app has Ctrl+Alt+P now
+    view.reset_button.click()
+    assert hook.asked[-1] == "Ctrl+Alt+P"
+    assert view.recorder.text() == "Ctrl+Shift+K"
+    assert view.hotkey_message.isVisible()
+    assert view.hotkey_message.text() == "That shortcut is in use by another app. Try another."
+    assert view.reset_message.text() == "Settings reset"
+    restarted = saved(data_folder)
+    assert restarted.settings.hotkey == "Ctrl+Shift+K"  # the one that still works
+    assert restarted.settings.start_with_windows is True  # the rest was reset

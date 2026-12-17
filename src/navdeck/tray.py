@@ -28,6 +28,7 @@ COPY = {
         "Your NavDeck data couldn't be read, so NavDeck started fresh. "
         "The old file was kept in the NavDeck data folder."
     ),
+    "n_hotkey_taken": "{hotkey} is used by another app. Choose a different shortcut in Settings.",
 }
 
 
@@ -54,14 +55,23 @@ class Tray(QSystemTrayIcon):
         self.menu.addAction(COPY["tray_quit"], self.quit_requested.emit)
         self.setContextMenu(self.menu)  # Windows shows it on right-click
         self.activated.connect(self._on_activated)
+        self.click_opens_settings = False  # whether a click on the last notification does
+        self.messageClicked.connect(self._on_message_clicked)
 
     def set_hotkey(self, hotkey: str) -> None:
         """Show the current hotkey in the tooltip (also when the user changes it in Settings)."""
         self.setToolTip(COPY["tray_tooltip"].format(hotkey=hotkey))
 
-    def notify(self, text: str) -> None:
-        """Show a Windows notification titled "NavDeck"."""
+    def notify(self, text: str, click_opens_settings: bool = False) -> None:
+        """Show a Windows notification titled "NavDeck". With click_opens_settings, clicking it
+        opens the Settings screen (the hotkey clash, R04)."""
+        self.click_opens_settings = click_opens_settings
         self.showMessage(COPY["title"], text, QIcon(str(APP_ICON)))
+
+    def _on_message_clicked(self) -> None:
+        """A click on the notification: open Settings if that notification asked for it."""
+        if self.click_opens_settings:
+            self.settings_requested.emit()
 
     def _on_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         """Pass on a left-click. (The right-click menu is handled by Qt itself.)"""
