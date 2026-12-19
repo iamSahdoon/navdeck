@@ -147,6 +147,9 @@ pip install -e ".[dev]"         # NavDeck in editable mode + dev tools
   *Why one-folder, not one-file:* starts faster and triggers fewer antivirus false alarms.
 - **Inno Setup** script `packaging/navdeck.iss` → `NavDeck-Setup-<version>.exe`: installs per-user to `%LOCALAPPDATA%\Programs\NavDeck\`, Start menu shortcut, uninstaller (removes the startup entry too), installs over an older version, keeps the data folder.
 - Code signing: not in v1 (costly). The user manual explains a possible Windows SmartScreen warning.
+- **Built in F1 (2026-12-19):** Inno Setup **6.7.4**, installed "for me only", so the compiler is `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe` (the download page now recommends Inno Setup 7; NavDeck stays on 6 as decided). Build steps: `pyinstaller packaging/navdeck.spec --noconfirm`, then `ISCC.exe packaging\navdeck.iss` → `dist\NavDeck-Setup-1.0.0.exe` (about 36 MB; the app folder is about 126 MB). Inside the bundle the `assets` folder is found through `sys._MEIPASS` (`tile_grid.ASSETS_FOLDER`).
+- Installer details: a fixed `AppId` (how an upgrade finds the old install); the old `_internal` folder is deleted before copying, so files a newer build no longer has don't linger; a running NavDeck is closed by Setup (`CloseApplications=force`) and by the uninstaller (`taskkill`); the uninstaller deletes only the `HKCU\…\Run\NavDeck` value; Windows 10 21H2 (`MinVersion=10.0.19044`) or newer, 64-bit.
+- A new version: change it in `src/navdeck/__init__.py`, `pyproject.toml`, `packaging/version_info.txt` and `packaging/navdeck.iss`, rebuild both, and attach the installer to a GitHub release tagged `v<version>`.
 
 ## 12. JavaScript → Python comparison
 

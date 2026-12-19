@@ -14,8 +14,8 @@ DARKEN_STEP = 0.95  # each darkening step keeps 95% of every colour channel (5% 
 UNDO_BAR_DARKEN = 0.90  # the Undo bar is the surface darkened 10% (design system §4.4)
 # How much of the surface colour is painted over Windows' blur; the rest lets the window behind
 # show through (design system §2, Material).
-OPACITY_ACCENT_DARK = 0.80
-OPACITY_LIGHT = 0.81
+OPACITY_ACCENT_DARK = 0.90
+OPACITY_LIGHT = 0.91
 
 # The surface modes (design system §2). The "fallback" for other systems is the light mode.
 MODE_ACCENT = "accent"
@@ -118,11 +118,12 @@ def _high_contrast_tokens(colors: dict[str, str]) -> dict:
 
 
 # --- Fixed tokens, the same on every surface ---------------------------------------------------
-# Label pills: pale background + dark text, readable on any accent. Label word -> (background, text).
+# Label pills: bright background + very dark text. Every accent surface is dark enough for white
+# text, so a bright pill always stands out from it. Label word -> (background, text).
 LABEL_COLORS = {
-    LABEL_LIVE: ("#D8EFD9", "#1E5A24"),
-    LABEL_IN_PROGRESS: ("#FBE8C4", "#7A4B06"),
-    LABEL_COMPLETED: ("#E4E4E0", "#4A4A46"),
+    LABEL_LIVE: ("#3DDC74", "#063A18"),
+    LABEL_IN_PROGRESS: ("#FFB224", "#4A2A00"),
+    LABEL_COMPLETED: ("#A7BBD1", "#1B2937"),
 }
 
 # Sizes and spacing in pixels (design system §3, "Size and spacing tokens").
@@ -272,8 +273,8 @@ def build_theme(appearance: Appearance) -> dict:
     """Return every colour token for the current Windows look, plus "mode", "surface_opacity",
     "animations" (False when Windows' "Show animations" is off) and "light_taskbar".
 
-    "surface_opacity" is how opaque the surface is drawn over Windows' blur: 0.80 (accent, dark)
-    or 0.81 (light), and 1.0 (solid) when Transparency effects is off or High Contrast is on.
+    "surface_opacity" is how opaque the surface is drawn over Windows' blur: 0.90 (accent, dark)
+    or 0.91 (light), and 1.0 (solid) when Transparency effects is off or High Contrast is on.
     If the blur itself fails, the panel draws solid anyway.
     """
     mode = pick_mode(appearance)

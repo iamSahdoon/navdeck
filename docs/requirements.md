@@ -299,7 +299,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
   - Accent on taskbar **off** + light mode → light surface, dark text.
 - Updates **live** when Windows changes (e.g. wallpaper rotation changes the accent).
 - Text contrast is always at least 4.5:1; the surface is adjusted if needed. The one exception is the faded missing tile (see R28).
-- **Material:** Windows' plain blur behind the surface at 80% opacity (81% light), so the panel shows a little of what is behind it (Sabique's choice, 2026-12-18, C10; was acrylic at ~94%); text stays ≥ 4.5:1 with a bright window behind (the accent is darkened further for that); fully solid when Windows "Transparency effects" is off or the blur is unavailable.
+- **Material:** Windows' plain blur behind the surface at 90% opacity (91% light), so the panel shows a little of what is behind it (Sabique's choice, 2026-12-18, F1: less see-through than C10's 80% / 81%, which replaced acrylic at ~94%); text stays ≥ 4.5:1 with a bright window behind (the accent is darkened further for that); fully solid when Windows "Transparency effects" is off or the blur is unavailable.
 - **Corners:** square on Windows 10 and Windows 11.
 - **High Contrast mode:** no blur, no accent; Windows high-contrast colours with solid borders. Windows' own colours are read; as in Windows' High Contrast look, Highlight marks the keyboard focus and the chosen menu item (decided 2026-12-18, W3).
 - **Live (built in W3):** accent, dark/light, accent on taskbar, Transparency and High Contrast change the open panel at once (Windows announces them); Show animations is re-read each time the panel opens. The tray glyph turns dark on a light taskbar.

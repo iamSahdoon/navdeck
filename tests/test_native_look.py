@@ -28,7 +28,7 @@ def surface_alpha(panel) -> int:
 def test_surface_is_see_through_only_while_the_blur_is_on(qtbot, fake_platform, data_folder):
     panel = make_panel(qtbot, fake_platform, data_folder, SIX)
     assert panel.blur is True
-    assert surface_alpha(panel) == round(0.80 * 255)  # design §2: 0.80 over the blur
+    assert surface_alpha(panel) == round(0.90 * 255)  # design §2: 0.90 over the blur
 
     fake_platform.material_works = False  # the blur fails: solid, never half see-through
     panel._apply_material()

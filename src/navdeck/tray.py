@@ -9,9 +9,8 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from navdeck.theme import style_sheet
-from navdeck.tile_grid import ICONS_FOLDER
+from navdeck.tile_grid import ASSETS_FOLDER
 
-ASSETS_FOLDER = ICONS_FOLDER.parent
 TRAY_ICON = ASSETS_FOLDER / "tray-light.svg"  # the white glyph, for a dark taskbar
 TRAY_ICON_DARK = ASSETS_FOLDER / "tray-dark.svg"  # the dark glyph, for a light taskbar
 APP_ICON = ASSETS_FOLDER / "navdeck.ico"

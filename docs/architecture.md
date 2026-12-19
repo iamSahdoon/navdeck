@@ -20,7 +20,7 @@ All in `src/navdeck/`.
 
 | Module | Qt? | Responsibility (single job) |
 |---|---|---|
-| `__init__.py` | no | Holds `__version__ = "0.1.0"`. |
+| `__init__.py` | no | Holds `__version__ = "1.0.0"` (F1). Change it together with `pyproject.toml`, `packaging/version_info.txt` and `packaging/navdeck.iss`. |
 | `__main__.py` | no | Lets `python -m navdeck` start the app: calls `app.main()`. |
 | `app.py` | yes | **Start-up and wiring.** Creates the QApplication, enforces a single copy, finds the data folder, sets up logging, creates the store, tray, panel, hotkey, theme updates and update check, and connects their signals. Contains no business rules. |
 | `models.py` | no | **Data shapes.** Dataclasses `Project`, `Settings`, `CustomIde`, `IdeInfo`, `Appearance`, and label constants. |

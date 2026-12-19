@@ -59,7 +59,7 @@ def test_readable_accents_stay_unchanged():
     assert darken_until_readable(NEAR_BLACK) == NEAR_BLACK
     assert darken_until_readable("#1a2b3c") == "#1A2B3C"  # always returned in upper case
     assert darken_until_readable(TEAL) == TEAL  # solid: white text already passes
-    assert darken_until_readable(TEAL, 0.80) != TEAL  # see-through: a white window lifts it
+    assert darken_until_readable(TEAL, 0.90) != TEAL  # see-through: a white window lifts it
 
 
 def test_bright_accent_is_darkened_but_keeps_its_hue():
@@ -101,7 +101,7 @@ def test_light_mode_values():
     assert theme["hairline"] == "rgba(0,0,0,0.10)"
     assert theme["search_bg"] == "#FFFFFF"
     assert theme["focus_border"] == "#1A1A1A"
-    assert theme["surface_opacity"] == 0.81
+    assert theme["surface_opacity"] == 0.91
 
 
 def test_dark_mode_values():
@@ -109,7 +109,7 @@ def test_dark_mode_values():
     assert theme["surface"] == "#202020"
     assert theme["text"] == "#FFFFFF"
     assert theme["text_secondary"] == "rgba(255,255,255,0.75)"
-    assert theme["surface_opacity"] == 0.80
+    assert theme["surface_opacity"] == 0.90
 
 
 def test_accent_mode_uses_the_darkened_accent_with_white_text():
@@ -137,8 +137,8 @@ def test_text_on_every_surface_reaches_the_minimum_contrast(appearance):
 
 
 def test_show_through_mixes_the_surface_with_what_is_behind():
-    assert show_through("#202020", 0.80, "#FFFFFF") == "#4D4D4D"  # 20% white lifts 32 to 77
-    assert show_through("#F3F3F3", 0.81, "#000000") == "#C5C5C5"  # 19% black lowers 243 to 197
+    assert show_through("#202020", 0.90, "#FFFFFF") == "#363636"  # 10% white lifts 32 to 54
+    assert show_through("#F3F3F3", 0.91, "#000000") == "#DDDDDD"  # 9% black lowers 243 to 221
     assert show_through("#123456", 1.0, "#FFFFFF") == "#123456"  # solid: nothing shows
 
 
@@ -158,6 +158,11 @@ def test_dark_and_light_text_stays_readable_with_the_worst_window_behind(dark_mo
     worst_window = "#FFFFFF" if dark_mode else "#000000"
     worst = show_through(theme["surface"], theme["surface_opacity"], worst_window)
     assert contrast_ratio(theme["text"], worst) >= 4.5
+
+
+def test_windows_blue_is_darkened_just_enough_for_the_panel_opacity():
+    # Sabique's numbers (2026-12-18, F1): at 0.90 the blue becomes #0066B4 (it was #005699 at 0.80).
+    assert build_theme(accent_appearance("#0078D4"))["surface"] == "#0066B4"
 
 
 def test_solid_accent_is_not_darkened_more_than_needed():
@@ -189,6 +194,22 @@ def test_tokens_match_the_design_system_names():
         }
     assert set(SIZES) == design_doc_token_names("Size and spacing tokens")
     assert set(LABEL_COLORS) == set(LABEL_NAMES)
+
+
+@pytest.mark.parametrize("label", sorted(LABEL_COLORS))
+def test_every_label_pill_text_reaches_the_minimum_contrast(label):
+    background, text = LABEL_COLORS[label]
+    assert contrast_ratio(background, text) >= 4.5
+
+
+@pytest.mark.parametrize("label", sorted(LABEL_COLORS))
+@pytest.mark.parametrize("accent", [MUSTARD, TEAL, NEON_YELLOW, "#FFFFFF", "#0078D4", "#107C10"])
+@pytest.mark.parametrize("transparency", [True, False])
+def test_label_pills_stand_out_from_every_accent_surface(label, accent, transparency):
+    # The pills are the same on every surface; an accent surface is always dark enough for white
+    # text, so a bright pill stays clearly lighter than it (Sabique's "Bright" pills, F1).
+    surface = build_theme(accent_appearance(accent, transparency))["surface"]
+    assert contrast_ratio(LABEL_COLORS[label][0], surface) >= 2.0
 
 
 # --- Style sheet ------------------------------------------------------------------------------

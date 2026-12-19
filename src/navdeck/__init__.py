@@ -3,4 +3,4 @@
 This file marks the folder as a Python package and holds the app's version number.
 """
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
