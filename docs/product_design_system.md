@@ -39,10 +39,10 @@ Details (decided 2026-12-09, C4):
 - **High contrast, Windows' real colours (decided 2026-12-18, W3):** the platform layer reads Window, WindowText, GrayText, Highlight and HighlightText with `GetSysColor` while High Contrast is on. As in Windows' own High Contrast look, **Highlight marks the keyboard focus and the chosen menu item**: `focus_border` and `menu_selected_bg` use Highlight, `menu_selected_text` uses HighlightText (a WindowText focus border looked the same as the hover border, and a transparent menu highlight was invisible). The search box gets a 1 px WindowText edge at rest (`search_border`), because it is Window on a Window surface. When the colours can't be read, the default "High Contrast Black" values are used: Window `#000000`, WindowText `#FFFFFF`, GrayText `#3FF23F`, Highlight `#1AEBFF`, HighlightText `#000000`.
 
 ### Material
-- Windows' plain **blur** behind the surface (not acrylic), so the panel shows a little glimpse of what is behind it; surface opacity **0.80** (accent, dark) / **0.81** (light). *Sabique's choice, 2026-12-18 (C10), "light blur, 80%", after seeing the real panel over a bright window at several levels; it replaces the acrylic at 0.94 / 0.95 of W3.*
+- Windows' plain **blur** behind the surface (not acrylic), so the panel shows a little glimpse of what is behind it; surface opacity **0.90** (accent, dark) / **0.91** (light). *Sabique's choice, 2026-12-18 (F1), "less see-through", after seeing the real panel over a busy video page; it replaces C10's 0.80 / 0.81 ("light blur, 80%"), which replaced the acrylic at 0.94 / 0.95 of W3.*
 - Solid (opacity 1.0, no blur) when Windows "Transparency effects" is off, the blur is unavailable, or High Contrast is on.
-- `theme.build_theme()` returns this as the `surface_opacity` value (0.80 / 0.81, or 1.0 when Transparency is off or High Contrast is on); if the blur itself fails, the panel draws solid anyway (decided 2026-12-09, C4).
-- **Readable with anything behind it (C10):** text must reach ≥ 4.5:1 on the *worst case*, the surface shown through at its opacity over the colour that hurts most. Accent: white text over a **white** window (the accent is darkened until `surface` mixed with white at 1 − `surface_opacity` passes; so a typical Windows blue `#0078D4` becomes `#005699`, and with Transparency off the old rule applies, e.g. `#0078D4` stays). Dark `#202020` with white text over white gives 8.5:1; Light `#F3F3F3` with `#1A1A1A` over **black** gives 10.1:1, so neither needed a change. Tests: `test_theme.py`.
+- `theme.build_theme()` returns this as the `surface_opacity` value (0.90 / 0.91, or 1.0 when Transparency is off or High Contrast is on); if the blur itself fails, the panel draws solid anyway (decided 2026-12-09, C4).
+- **Readable with anything behind it (C10):** text must reach ≥ 4.5:1 on the *worst case*, the surface shown through at its opacity over the colour that hurts most. Accent: white text over a **white** window (the accent is darkened until `surface` mixed with white at 1 − `surface_opacity` passes; so a typical Windows blue `#0078D4` becomes `#0066B4` at 0.90 (it was `#005699` at C10's 0.80), and with Transparency off the old rule applies, e.g. `#0078D4` stays). Dark `#202020` with white text over white gives 12.1:1; Light `#F3F3F3` with `#1A1A1A` over **black** gives 12.8:1, so neither needs a change. Tests: `test_theme.py`.
 - Only the panel has the blur (decided 2026-12-18, W3); the message pop-up and the menus are drawn solid in `surface` (they are small and short-lived; the difference is about 20 % of what is behind).
 - The blur has no tint of its own; the panel paints `surface` at `surface_opacity` on top. Live changes: the panel takes the new look while it is open (accent, dark/light, accent on taskbar, High Contrast — Windows announces those); Transparency effects and Show animations are also re-read each time the panel opens.
 
@@ -73,12 +73,12 @@ Names are used in code (`theme.py`) and in this document. Values with "on accent
 | `missing_opacity` | 0.55 (applied to the whole missing tile) | 0.55 |
 
 ### Label pill tokens (fixed on every surface)
-Pale background + dark text, so they read on any accent.
-| Label | Background | Text |
-|---|---|---|
-| Live | `#D8EFD9` | `#1E5A24` |
-| In Progress | `#FBE8C4` | `#7A4B06` |
-| Completed | `#E4E4E0` | `#4A4A46` |
+Bright background + very dark text (*Sabique's choice, 2026-12-18, F1, "Bright", from three drawn options; it replaces the pale pastels*). Every accent surface is dark enough for white text, so a bright pill always stands out from it (at least 2:1, tested); the pill text is at least 7:1 on its background.
+| Label | Background | Text | Text contrast |
+|---|---|---|---|
+| Live | `#3DDC74` | `#063A18` | 7.2:1 |
+| In Progress | `#FFB224` | `#4A2A00` | 7.2:1 |
+| Completed | `#A7BBD1` | `#1B2937` | 7.5:1 |
 
 ### Size and spacing tokens
 | Token | Value | Used for |

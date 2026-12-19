@@ -7,6 +7,7 @@ with a project id, and the panel does the work.
 Look and sizes come from docs/product_design_system.md §3-6 and §4.9 (through theme.py).
 """
 
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -58,7 +59,10 @@ from navdeck.theme import LABEL_COLORS, MOTION, SIZES, TYPOGRAPHY
 OUT = QEasingCurve.Type.OutCubic  # "ease-out": quick at first, then settles
 IN = QEasingCurve.Type.InCubic  # "ease-in": the reverse, for things leaving
 
-ICONS_FOLDER = Path(__file__).resolve().parents[2] / "assets" / "icons"  # Fluent icons (MIT)
+# The assets folder sits next to src/ when running from source. In the installed NavDeck.exe,
+# PyInstaller unpacks data files into its own folder and names it in sys._MEIPASS.
+ASSETS_FOLDER = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2])) / "assets"
+ICONS_FOLDER = ASSETS_FOLDER / "icons"  # Fluent icons (MIT)
 ICON_TEXT_GAP = 8  # between an icon and its text on buttons and menu rows (design §4.7, §4.9)
 QT_ICON_TEXT_GAP = 4  # what Qt itself leaves there; it can't be changed
 
