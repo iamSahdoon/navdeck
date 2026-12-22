@@ -1,4 +1,4 @@
-; Inno Setup recipe for NavDeck's installer: dist\NavDeck-Setup-1.0.0.exe (docs/tech_stack.md §11).
+; Inno Setup recipe for NavDeck's installer: dist\NavDeck-Setup-<version>.exe (docs/tech_stack.md §11).
 ; Build NavDeck first (pyinstaller packaging/navdeck.spec), then compile this file with Inno Setup 6:
 ;   "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" packaging\navdeck.iss
 ;
@@ -6,7 +6,7 @@
 ; NavDeck's data (%LOCALAPPDATA%\NavDeck) is never touched, so upgrades and reinstalls keep it.
 
 ; Keep the version the same as src/navdeck/__init__.py.
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.1"
 
 [Setup]
 ; The AppId never changes: it is how a newer installer finds and replaces the installed NavDeck.

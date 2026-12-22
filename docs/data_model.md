@@ -2,7 +2,7 @@
 
 **Purpose:** Describes exactly what NavDeck stores, in which file, in what shape, and how it is read and saved safely.
 **Owns:** The data file schema (field names, types, defaults), the example file, the `version` field, tolerant reading, safe writing, broken-file handling, data folder location, log file location.
-**Depends on:** `requirements.md` (R05–R14, R18, R24, R26, R27), `tech_stack.md` (json, pathlib, os, QStandardPaths). Used by: `architecture.md` (`models.py`, `project_store.py`).
+**Depends on:** `requirements.md` (R05–R14, R18, R24, R26, R27), `tech_stack.md` (json, pathlib, os). Used by: `architecture.md` (`models.py`, `project_store.py`).
 **Authority:** For anything about stored data, this document wins.
 
 ---

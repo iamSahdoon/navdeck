@@ -25,7 +25,7 @@ Press **Ctrl+Alt+P** (or click the tray icon), see your projects as tiles in a p
 
 ## Install
 
-1. Download `NavDeck-Setup-1.0.0.exe` from **[Releases](https://github.com/iamSahdoon/navdeck/releases/latest)**.
+1. Download `NavDeck-Setup-1.0.1.exe` from **[Releases](https://github.com/iamSahdoon/navdeck/releases/latest)**.
 2. Run it. It installs for your user only (no administrator rights).
 3. If Windows shows "Windows protected your PC": **More info → Run anyway** (NavDeck isn't code-signed).
 

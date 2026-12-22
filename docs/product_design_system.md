@@ -232,7 +232,7 @@ Decided 2026-12-11 (C7): the buttons are shown at full strength (only the missin
 │                           Reset to Ctrl+Alt+P    │  link
 │ Reset all settings                     [ Reset ] │
 │ ──────────────────────────────────────────────── │
-│ NavDeck v1.0.0                                   │  small
+│ NavDeck v1.0.1                                   │  small
 │ NavDeck 1.1.0 is available · Download            │  only when available
 ```
 - Rows 44 high, label left, control right, `hairline` between rows.

@@ -8,7 +8,7 @@ Works on Windows 10 (21H2 or newer) and Windows 11.
 
 ## 1. Install
 
-1. Download `NavDeck-Setup-1.0.0.exe` from the project's **Releases** page on GitHub.
+1. Download `NavDeck-Setup-1.0.1.exe` from the project's **Releases** page on GitHub.
 2. Double-click it. NavDeck installs for your Windows user only, so it needs **no administrator rights**. It goes to `%LOCALAPPDATA%\Programs\NavDeck` and gets a Start menu entry.
 3. On the last page, leave **Start NavDeck** ticked and click **Finish**.
 
