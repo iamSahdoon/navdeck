@@ -7,7 +7,7 @@
 ---
 
 ## Next stage
-**Final teaching walkthrough** (after F1) · Local (Windows) · Opus · writes the rest of `LEARNING.md` (C2 onward); no code changes. Before it: merge F1, then make the repository public and publish release v1.0.0 (Sabique, guided in the F1 ending).
+**None — the planned build is complete; new work starts as its own session.**
 
 ## Stages
 
@@ -29,7 +29,8 @@ All stages run **locally (Windows)**.
 | W2 | Global hotkey, start with Windows, Explorer | Opus | Done — 2026-12-16 · branch `claude/w2-hotkey-startup`, PR [#12](https://github.com/iamSahdoon/navdeck/pull/12), merged |
 | W3 | Native Windows look | Opus | Done — 2026-12-18 · branch `claude/w3-native-look`, PR [#13](https://github.com/iamSahdoon/navdeck/pull/13), merged |
 | C10 | Update check (+ light blur look) | Sonnet | Done — 2026-12-18 · branch `claude/c10-update-check`, PR [#14](https://github.com/iamSahdoon/navdeck/pull/14), merged |
-| F1 | Packaging, verification and release (+ two look fixes) | Opus | Done — 2026-12-19 · branch `claude/f1-release`, PR [#15](https://github.com/iamSahdoon/navdeck/pull/15), merged; final checks recorded on `claude/docs-f1-checks`; going public and release v1.0.0 are Sabique's steps after that |
+| F1 | Packaging, verification and release (+ two look fixes) | Opus | Done — 2026-12-19 · branch `claude/f1-release`, PR [#15](https://github.com/iamSahdoon/navdeck/pull/15), merged; final checks recorded on `claude/docs-f1-checks` (PR [#16](https://github.com/iamSahdoon/navdeck/pull/16)); repository made public and release [v1.0.0](https://github.com/iamSahdoon/navdeck/releases/tag/v1.0.0) published by Sabique on 2026-12-19 |
+| Walkthrough | Final teaching walkthrough (`LEARNING.md` C2 onward) | Opus | Done — 2026-12-22 · branch `claude/docs-learning-walkthrough` |
 
 Status values: **Not started** · **In progress — stopped at step N: <what's next>** (so a new session can resume) · **Done** (with PR link and date).
 
@@ -161,6 +162,9 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-19 · F1 · `LICENSE` (MIT) names the copyright holder **Sabique** (was `iamSahdoon` in PR #15) · Sabique's choice, after hearing that real names and usernames are both common · LICENSE
 - 2026-12-19 · F1 · README screenshots are real-run captures of the panel (accent, dark, light) with sample project names, kept in `docs/images/` · No personal data in the repository · project_structure
 - 2026-12-19 · F1 · Measured on this PC (Windows 10): start to tray ≈ 1 s (N03 ≤ 3 s); idle memory 52–56 MB private working set, as Task Manager shows it (N04 ≤ 100 MB; 94–111 MB counting shared DLL pages); panel opening with 50 projects 124–127 ms the first time and about 100 ms after (N01 ≤ 200 ms) · requirements §6
+- 2026-12-19 · F1 · **Last checks after going public, all passed.** **M-startup**: Sabique installed NavDeck from the v1.0.0 release, signed out and in: with *Start with Windows* on it started in the tray, with it off it did not. **SmartScreen**: the downloaded installer showed the warning the user manual describes ("Windows protected your PC", Unknown publisher, *More info* → *Run anyway*). **M-update, part 2**: Claude ran NavDeck from source as version 0.9.0 against the real release: one notification "NavDeck 1.0.0 is available", the Settings line whose *Download* opened https://github.com/iamSahdoon/navdeck/releases/latest, and no second notification on the next start; the real 1.0.0 stays silent · Sabique's steps (install, sign-out) and Claude's run · —
+- 2026-12-22 · Walkthrough · The clickable checks ("Does this make sense?") were skipped from the first one on; the chapters C2 to F1 were written straight into `LEARNING.md`, each with its self-check questions and answers · Sabique's choice during the session · LEARNING.md
+- 2026-12-22 · Walkthrough · `LEARNING.md` also got a one-page overview, "How NavDeck works", before the chapters · The chapters follow the build order; the overview shows the finished app as a whole · LEARNING.md
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
@@ -180,9 +184,10 @@ Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · S
 - 2026-12-19 · F1 · Not run, by Sabique's decision: driving the clicks and keys of the other M-checks in the *installed* build ("no need"); the same code passed them from source in C5–C10, and the installed build's start, hotkey, panel, blur, icons, upgrade and uninstall were checked. The slower first opening with a name in another script is accepted as is ("leave it") · Sabique's decisions · —
 - 2026-12-19 · F1 · (Superseded by the two lines above; kept for history.) Not verified (need a person, a sign-out or a public release): M-startup by signing out and in (the installed app wrote `"…\Programs\NavDeck\NavDeck.exe"` to the Run list and the uninstaller removed it); M-update against a real newer release (possible once v1.0.0 is public and a later release exists; until the repo is public the check gets 404 and stays silent); M-high-contrast with the real Windows switch (renders only, Sabique's choice in W3 and F1); the SmartScreen warning on a downloaded installer; the clicks and keys of the other M-checks in the installed build (the same code was checked from source in earlier stages, and the installed build's hotkey, panel, blur and icons were checked here). Also: a project name in another script (e.g. Chinese) makes the first panel opening slower (≈ 330–480 ms with 50 projects) while Windows loads a fallback font; left as is
 
-- 2026-12-19 · F1 · Still open after going public (Sabique's steps, then Claude): **M-startup** (install NavDeck from the release, sign out and in with Start with Windows on, then off), the **SmartScreen** warning on the downloaded installer, and **M-update, part 2** (Claude runs NavDeck from source as version 0.9.0 against the public v1.0.0 release: notification, Settings line, Download opens the release page) · Need a sign-out, a download from the internet and a public release
+- 2026-12-19 · F1 · Code signing deferred: no certificate for now, so SmartScreen keeps showing its warning on the downloaded installer. Options for later: SignPath Foundation's free programme for open-source projects, or a paid code-signing certificate · Sabique's choice, until it is needed
 
 ## Open questions
 Questions waiting for Sabique. Format: `YYYY-MM-DD · Stage · Question · Options`.
 
-- (none)
+- 2026-12-22 · Walkthrough · **Bug (rare, can lose the project list):** if `navdeck.json` can't be *read* at start because another program holds it (an `OSError`, not broken content), `load()` treats it as broken; if renaming it fails too, for the same reason, NavDeck still starts empty, and the next save (e.g. *Skip* in the picker) replaces the good file with an empty list. The log and the notification also say the old file "was kept". Reproduced with a simulated lock in a temporary folder, never seen for real · Options: (a) never save while the original file couldn't be moved aside (recommended), (b) try reading again for a moment first, (c) leave it
+- 2026-12-22 · Walkthrough · **Docs vs. code:** `docs/tech_stack.md` §5 still lists Qt classes NavDeck doesn't use: `QStackedWidget` (screens are shown and hidden, C5/C9), `QComboBox` and `QCheckBox` (own dropdown and toggle, C9), `QStandardPaths` (environment variable, C2), `QPropertyAnimation` (it is `QVariantAnimation`, C7/C8) · Options: (a) correct the table in a small docs change (recommended), (b) leave it
