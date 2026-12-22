@@ -82,18 +82,17 @@ pip install -e ".[dev]"         # NavDeck in editable mode + dev tools
 |---|---|
 | `QApplication` | The app object; runs the **event loop**. |
 | `QSystemTrayIcon`, `QMenu` | Tray icon, tray menu, notifications (`showMessage`), right-click menus. |
-| `QWidget`, `QGridLayout`, `QVBoxLayout`, `QLabel`, `QLineEdit`, `QPushButton`, `QScrollArea`, `QComboBox`, `QCheckBox` | Building the panel and screens. |
-| `QStackedWidget` | Switches between Project / Settings / IDE picker screens inside one panel. |
-| `QPropertyAnimation`, `QEasingCurve` | Panel slide/fade, tile flip, Undo bar. |
+| `QWidget`, `QFrame`, `QGridLayout`, `QVBoxLayout`, `QHBoxLayout`, `QLabel`, `QLineEdit`, `QPushButton`, `QToolButton`, `QRadioButton`, `QScrollArea` | Building the panel and its three screens (Projects, Settings, IDE picker), which are simply shown and hidden. The toggle and the Default IDE dropdown are our own small widgets (the dropdown is a button with a `QMenu`). |
+| `QPainter`, `QSvgRenderer` | Draw the parts style sheets can't, and the SVG icons in the theme's colours. |
+| `QVariantAnimation`, `QEasingCurve` | Panel slide/fade, tile flip, Undo bar. |
 | `QFileDialog` | Folder picker, "Browse for IDE…" file picker. |
 | `QFileIconProvider` | Reads an IDE's icon from its `.exe`. |
 | `QScreen` (`geometry`, `availableGeometry`) | Finds the taskbar edge (the part of the screen not "available") and the monitor under the mouse. No Windows API needed. |
-| `QStyleHints`, `QPalette` (Accent role) | Current accent colour and light/dark scheme, plus change signals. |
-| `QStandardPaths` | Asks the OS where app data belongs (`%LOCALAPPDATA%`). |
-| `QLocalServer`, `QLocalSocket` | Single-copy check and "open your panel" message from a second copy. |
+| `QPalette` (Accent role) | Current accent colour (light/dark comes from the registry, §6). |
+| `QLockFile`, `QLocalServer`, `QLocalSocket` | Single-copy check and "open your panel" message from a second copy. |
 | `QAbstractNativeEventFilter` | Receives the Windows hotkey message inside Qt's event loop. |
 | `QDesktopServices` | Opens the release page in the browser. |
-| `QThreadPool` / signals | Hands background results (folder checks, update check) back to the UI safely. |
+| `QThreadPool`, `QRunnable`, signals | Run the slow jobs (folder checks, update check) in the background and hand their results back to the UI safely. |
 
 ## 6. How Windows APIs are called (and why `ctypes`)
 
@@ -147,7 +146,7 @@ pip install -e ".[dev]"         # NavDeck in editable mode + dev tools
   *Why one-folder, not one-file:* starts faster and triggers fewer antivirus false alarms.
 - **Inno Setup** script `packaging/navdeck.iss` → `NavDeck-Setup-<version>.exe`: installs per-user to `%LOCALAPPDATA%\Programs\NavDeck\`, Start menu shortcut, uninstaller (removes the startup entry too), installs over an older version, keeps the data folder.
 - Code signing: not in v1 (costly). The user manual explains a possible Windows SmartScreen warning.
-- **Built in F1 (2026-12-19):** Inno Setup **6.7.4**, installed "for me only", so the compiler is `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe` (the download page now recommends Inno Setup 7; NavDeck stays on 6 as decided). Build steps: `pyinstaller packaging/navdeck.spec --noconfirm`, then `ISCC.exe packaging\navdeck.iss` → `dist\NavDeck-Setup-1.0.0.exe` (about 36 MB; the app folder is about 126 MB). Inside the bundle the `assets` folder is found through `sys._MEIPASS` (`tile_grid.ASSETS_FOLDER`).
+- **Built in F1 (2026-12-19):** Inno Setup **6.7.4**, installed "for me only", so the compiler is `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe` (the download page now recommends Inno Setup 7; NavDeck stays on 6 as decided). Build steps: `pyinstaller packaging/navdeck.spec --noconfirm`, then `ISCC.exe packaging\navdeck.iss` → `dist\NavDeck-Setup-<version>.exe` (about 36 MB; the app folder is about 126 MB). Inside the bundle the `assets` folder is found through `sys._MEIPASS` (`tile_grid.ASSETS_FOLDER`).
 - Installer details: a fixed `AppId` (how an upgrade finds the old install); the old `_internal` folder is deleted before copying, so files a newer build no longer has don't linger; a running NavDeck is closed by Setup (`CloseApplications=force`) and by the uninstaller (`taskkill`); the uninstaller deletes only the `HKCU\…\Run\NavDeck` value; Windows 10 21H2 (`MinVersion=10.0.19044`) or newer, 64-bit.
 - A new version: change it in `src/navdeck/__init__.py`, `pyproject.toml`, `packaging/version_info.txt` and `packaging/navdeck.iss`, rebuild both, and attach the installer to a GitHub release tagged `v<version>`.
 

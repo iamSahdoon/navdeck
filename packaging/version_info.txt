@@ -1,10 +1,10 @@
 # Windows version details for NavDeck.exe (shown in File Explorer -> Properties -> Details).
 # PyInstaller reads this file (see navdeck.spec). Keep the version the same as
-# src/navdeck/__init__.py, pyproject.toml and navdeck.iss: four numbers here, 1.0.0.0 = 1.0.0.
+# src/navdeck/__init__.py, pyproject.toml and navdeck.iss: four numbers here, 1.0.1.0 = 1.0.1.
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 0, 0, 0),
-    prodvers=(1, 0, 0, 0),
+    filevers=(1, 0, 1, 0),
+    prodvers=(1, 0, 1, 0),
     mask=0x3F,
     flags=0x0,
     OS=0x40004,
@@ -20,12 +20,12 @@ VSVersionInfo(
           [
             StringStruct("CompanyName", "NavDeck"),
             StringStruct("FileDescription", "NavDeck"),
-            StringStruct("FileVersion", "1.0.0"),
+            StringStruct("FileVersion", "1.0.1"),
             StringStruct("InternalName", "NavDeck"),
             StringStruct("LegalCopyright", "MIT License"),
             StringStruct("OriginalFilename", "NavDeck.exe"),
             StringStruct("ProductName", "NavDeck"),
-            StringStruct("ProductVersion", "1.0.0"),
+            StringStruct("ProductVersion", "1.0.1"),
           ],
         )
       ]

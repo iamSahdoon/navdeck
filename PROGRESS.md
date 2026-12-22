@@ -31,6 +31,8 @@ All stages run **locally (Windows)**.
 | C10 | Update check (+ light blur look) | Sonnet | Done — 2026-12-18 · branch `claude/c10-update-check`, PR [#14](https://github.com/iamSahdoon/navdeck/pull/14), merged |
 | F1 | Packaging, verification and release (+ two look fixes) | Opus | Done — 2026-12-19 · branch `claude/f1-release`, PR [#15](https://github.com/iamSahdoon/navdeck/pull/15), merged; final checks recorded on `claude/docs-f1-checks` (PR [#16](https://github.com/iamSahdoon/navdeck/pull/16)); repository made public and release [v1.0.0](https://github.com/iamSahdoon/navdeck/releases/tag/v1.0.0) published by Sabique on 2026-12-19 |
 | Walkthrough | Final teaching walkthrough (`LEARNING.md` C2 onward) | Opus | Done — 2026-12-22 · branch `claude/docs-learning-walkthrough` |
+| fix-edge-cases | Full edge-case test pass and its fixes | Opus | Done — 2026-12-22 · branch `claude/fix-edge-cases`, PR [#18](https://github.com/iamSahdoon/navdeck/pull/18), merged |
+| release-1.0.1 | Release 1.0.1 with those fixes | Opus | Built and checked — 2026-12-22 · branch `claude/release-1-0-1`; the GitHub release [v1.0.1](https://github.com/iamSahdoon/navdeck/releases/tag/v1.0.1) follows the merge, on Sabique's yes |
 
 Status values: **Not started** · **In progress — stopped at step N: <what's next>** (so a new session can resume) · **Done** (with PR link and date).
 
@@ -168,6 +170,9 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 
 - 2026-12-22 · fix-edge-cases · A full edge-case test pass (Sabique's request) found 13 problems (11 here, 2 in the next line), each fixed with a test that fails on the old code. **Data:** a data file another program holds at start is never overwritten (closes the Walkthrough open question with its recommended option (a): nothing is saved in that run); a BOM is accepted; absurdly nested JSON counts as broken; folder names UTF-8 can't write no longer stop every save; a repeated project id gets a new one; custom IDE paths are normalised when read; *Undo* after adding the folder again makes no duplicate. **Panel:** holding Enter opens a project once; Ctrl+Shift+digit can be recorded; hiding the panel closes an open menu, and a folder check no longer closes one · Smallest change each, chosen as a careful senior developer would · requirements R04–R06, R09, R10, R18, R24, data_model §2/§5/§6
 - 2026-12-22 · fix-edge-cases · Also fixed, look only: HTML typed in the search box is shown as typed, and a very long name no longer pushes "is already in NavDeck" off the message pop-up · Seen in renders · requirements R05
+- 2026-12-22 · release-1.0.1 · Version **1.0.1** (bug fixes only, semver). `tests/test_smoke.py` now checks that `pyproject.toml`, `navdeck.iss` and `version_info.txt` carry the same version as `__init__.py`, instead of a fixed number · A forgotten file would ship a wrong version · tests/test_smoke.py
+- 2026-12-22 · release-1.0.1 · The Qt class table in `tech_stack.md` §5 now lists the classes the code uses (closes the Walkthrough open question, option (a)); `QStyleHints` was also unused and went too, and `data_model.md` no longer names `QStandardPaths` as a dependency · Docs must match the code · tech_stack §5, data_model
+- 2026-12-22 · release-1.0.1 · **Upgrade 1.0.0 → 1.0.1 checked twice.** In a throwaway folder (same recipe, other AppId): Setup closed the running 1.0.0, removed its old libraries, `navdeck.json` stayed byte-for-byte the same, uninstalling kept the data. Then, with Sabique's yes, on the real installed app: 6 projects and settings unchanged, hotkey and Start with Windows still on · — · —
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
@@ -192,4 +197,4 @@ Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · S
 ## Open questions
 Questions waiting for Sabique. Format: `YYYY-MM-DD · Stage · Question · Options`.
 
-- 2026-12-22 · Walkthrough · **Docs vs. code:** `docs/tech_stack.md` §5 still lists Qt classes NavDeck doesn't use: `QStackedWidget` (screens are shown and hidden, C5/C9), `QComboBox` and `QCheckBox` (own dropdown and toggle, C9), `QStandardPaths` (environment variable, C2), `QPropertyAnimation` (it is `QVariantAnimation`, C7/C8) · Options: (a) correct the table in a small docs change (recommended), (b) leave it
+None.
