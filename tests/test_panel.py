@@ -11,9 +11,9 @@ import shutil
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
-from PySide6.QtGui import QContextMenuEvent, QDropEvent
-from PySide6.QtWidgets import QFileDialog, QLabel, QMenu
+from PySide6.QtCore import QEvent, QMimeData, QPoint, QPointF, Qt, QUrl
+from PySide6.QtGui import QContextMenuEvent, QDropEvent, QKeyEvent
+from PySide6.QtWidgets import QApplication, QFileDialog, QLabel, QMenu
 
 from navdeck import platform_support as platform
 from navdeck.models import LABEL_COMPLETED, LABEL_IN_PROGRESS, LABEL_LIVE
@@ -989,3 +989,70 @@ def test_open_folder_in_file_explorer(qtbot, fake_platform, data_folder, still):
     choose(panel.grid.build_menu(alpha), "Open folder in File Explorer")
     assert len(fake_platform.opened_folders) == 1  # the tile flips instead
     assert tile_of(panel, "alpha").flipped
+
+
+# --- Edge cases (fix-edge-cases) --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("from_grid", [False, True])
+def test_holding_enter_opens_the_project_once(
+    qtbot, fake_platform, data_folder, ides, launcher, from_grid
+):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    if from_grid:
+        qtbot.keyClick(panel.search, Qt.Key.Key_Down)
+    else:
+        qtbot.keyClicks(panel.search, "alpha")
+    target = panel.grid if from_grid else panel.search
+    for repeat in (False, True, True, True):  # Windows repeats a key that is held down
+        QApplication.sendEvent(
+            target,
+            QKeyEvent(
+                QEvent.Type.KeyPress,
+                Qt.Key.Key_Return,
+                Qt.KeyboardModifier.NoModifier,
+                "\r",
+                repeat,
+            ),
+        )
+    assert len(launcher.calls) == 1
+
+
+def test_html_in_the_search_is_shown_as_typed(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX)
+    qtbot.keyClicks(panel.search, "zzz")
+    normal_height = panel.height()
+    panel.search.setText("<h1>z</h1>")
+    assert panel.no_results_label.textFormat() == Qt.TextFormat.PlainText
+    assert panel.height() == normal_height  # not a big heading
+
+
+def test_a_long_duplicate_name_leaves_room_for_the_message(qtbot, fake_platform, data_folder):
+    panel = make_panel(qtbot, fake_platform, data_folder, ["w" * 100])
+    panel.add_folders([panel.store.projects[0].path])
+    label = panel.message.label
+    assert label.text().endswith("… is already in NavDeck")
+    assert label.fontMetrics().horizontalAdvance(label.text()) <= label.width()
+
+
+def test_hiding_the_panel_closes_an_open_menu(qtbot, fake_platform, data_folder, ides):
+    panel = make_panel(qtbot, fake_platform, data_folder, SIX, ides)
+    menu = panel.grid.build_menu(panel.store.projects[0])
+    menu.popup(panel.pos())
+    assert QApplication.activePopupWidget() is menu
+    panel.hide_panel()  # the hotkey works while a menu is open
+    assert not menu.isVisible()
+
+
+def test_a_folder_check_waits_for_an_open_menu(qtbot, fake_platform, data_folder, ides):
+    """Redrawing the grid closes a menu, so the new look waits until the menu is closed."""
+    panel = make_panel(qtbot, fake_platform, data_folder, ["alpha", "gone"], ides)
+    gone = next(p for p in panel.store.projects if p.name == "gone")
+    menu = panel.grid.build_menu(panel.store.projects[0])
+    menu.popup(panel.pos())
+    shutil.rmtree(gone.path)
+    with qtbot.waitSignal(panel.checker.finished):
+        panel.check_folders()
+    assert menu.isVisible()
+    menu.close()
+    qtbot.waitUntil(lambda: panel.missing_ids == {gone.id})

@@ -166,6 +166,9 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-22 · Walkthrough · The clickable checks ("Does this make sense?") were skipped from the first one on; the chapters C2 to F1 were written straight into `LEARNING.md`, each with its self-check questions and answers · Sabique's choice during the session · LEARNING.md
 - 2026-12-22 · Walkthrough · `LEARNING.md` also got a one-page overview, "How NavDeck works", before the chapters · The chapters follow the build order; the overview shows the finished app as a whole · LEARNING.md
 
+- 2026-12-22 · fix-edge-cases · A full edge-case test pass (Sabique's request) found 13 problems (11 here, 2 in the next line), each fixed with a test that fails on the old code. **Data:** a data file another program holds at start is never overwritten (closes the Walkthrough open question with its recommended option (a): nothing is saved in that run); a BOM is accepted; absurdly nested JSON counts as broken; folder names UTF-8 can't write no longer stop every save; a repeated project id gets a new one; custom IDE paths are normalised when read; *Undo* after adding the folder again makes no duplicate. **Panel:** holding Enter opens a project once; Ctrl+Shift+digit can be recorded; hiding the panel closes an open menu, and a folder check no longer closes one · Smallest change each, chosen as a careful senior developer would · requirements R04–R06, R09, R10, R18, R24, data_model §2/§5/§6
+- 2026-12-22 · fix-edge-cases · Also fixed, look only: HTML typed in the search box is shown as typed, and a very long name no longer pushes "is already in NavDeck" off the message pop-up · Seen in renders · requirements R05
+
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
 
@@ -189,5 +192,4 @@ Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · S
 ## Open questions
 Questions waiting for Sabique. Format: `YYYY-MM-DD · Stage · Question · Options`.
 
-- 2026-12-22 · Walkthrough · **Bug (rare, can lose the project list):** if `navdeck.json` can't be *read* at start because another program holds it (an `OSError`, not broken content), `load()` treats it as broken; if renaming it fails too, for the same reason, NavDeck still starts empty, and the next save (e.g. *Skip* in the picker) replaces the good file with an empty list. The log and the notification also say the old file "was kept". Reproduced with a simulated lock in a temporary folder, never seen for real · Options: (a) never save while the original file couldn't be moved aside (recommended), (b) try reading again for a moment first, (c) leave it
 - 2026-12-22 · Walkthrough · **Docs vs. code:** `docs/tech_stack.md` §5 still lists Qt classes NavDeck doesn't use: `QStackedWidget` (screens are shown and hidden, C5/C9), `QComboBox` and `QCheckBox` (own dropdown and toggle, C9), `QStandardPaths` (environment variable, C2), `QPropertyAnimation` (it is `QVariantAnimation`, C7/C8) · Options: (a) correct the table in a small docs change (recommended), (b) leave it

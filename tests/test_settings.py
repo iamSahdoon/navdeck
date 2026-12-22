@@ -9,7 +9,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QKeyEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton, QToolButton, QWidgetAction
 from test_panel import SIX, make_panel
@@ -563,3 +564,12 @@ def test_reset_keeps_the_current_hotkey_when_ctrl_alt_p_is_taken(
     restarted = saved(data_folder)
     assert restarted.settings.hotkey == "Ctrl+Shift+K"  # the one that still works
     assert restarted.settings.start_with_windows is True  # the rest was reset
+
+
+def test_a_digit_with_shift_is_recorded_as_the_digit(qtbot, fake_platform, data_folder, ides, hook):
+    """Qt calls Shift+1 "!"; Windows' own key code (0x31) says which key it is."""
+    panel = settings_panel(qtbot, fake_platform, data_folder, ides, hook)
+    panel.settings_view.recorder.click()
+    event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Exclam, CTRL | SHIFT, 0, 0x31, 0)
+    QApplication.sendEvent(panel.settings_view.recorder, event)
+    assert hook.asked == ["Ctrl+Shift+1"]

@@ -61,9 +61,9 @@ root
 | `settings.default_ide` | string or null | `null` | If it points to an IDE that no longer exists, R10 fallback applies at launch time; the value is not changed automatically. |
 | `settings.hotkey` | string | `"Ctrl+Alt+P"` | Format: modifiers then key, joined by `+`, in the order Ctrl, Alt, Shift. Capitals and spaces are accepted when reading (`hotkey.parse_hotkey`) and tidied when written back. Invalid → default. |
 | `settings.notified_update` | string or null | `null` | Prevents the same update notification on every start. |
-| `custom_ides[].exe_path` | string | entry dropped | |
+| `custom_ides[].exe_path` | string | entry dropped | Normalised like every IDE id (§3) when read. |
 | `custom_ides[].name` | string | file name without `.exe` | |
-| `projects[].id` | string | a new uuid4 hex | |
+| `projects[].id` | string | a new uuid4 hex | An id already used by an earlier entry also gets a new one. |
 | `projects[].name` | string | last part of `path` | |
 | `projects[].path` | string | **entry dropped** (a project without a path is useless) | |
 | `projects[].pinned` | bool | `false` | |
@@ -126,15 +126,17 @@ Every change saves immediately (R24):
 2. Write it to `navdeck.json.tmp` in the same folder, then flush it to disk (`f.flush()` + `os.fsync`).
 3. `os.replace("navdeck.json.tmp", "navdeck.json")` — replaces the old file in one step. It either fully happens or not at all, so `navdeck.json` is never half-written.
 
+A folder name with a lone surrogate (half a character, which Windows allows but UTF-8 can't write) is written as its JSON escape `\udXXX` and reads back unchanged.
+
 If saving fails (disk full, no permission): log an ERROR, keep running with the data in memory, and try again on the next change. *Why: never crash; the next successful save brings the file up to date.*
 
 ## 6. Reading and broken files
 
 At start:
 1. **No data file** → first launch (R20). Nothing is created until the user finishes the IDE picker (then the first save happens).
-2. **File exists** → `json.loads`. Then read **tolerantly** using §2's defaults.
-3. **Broken** if any of these happen: invalid JSON; the root is not an object; `projects` exists but is not a list; `version` is greater than 1.
-   - Rename the file to `navdeck.broken-<YYYY-MM-DD-HHMMSS>.json` (same folder).
+2. **File exists** → `json.loads` (a UTF-8 BOM at the start is accepted). Then read **tolerantly** using §2's defaults.
+3. **Broken** if any of these happen: the file can't be opened; invalid JSON (or nested absurdly deep); the root is not an object; `projects` exists but is not a list; `version` is greater than 1.
+   - Rename the file to `navdeck.broken-<YYYY-MM-DD-HHMMSS>.json` (same folder). If the rename fails too, the file stays and **nothing is saved** in this run (`ProjectStore.can_save`), so it is never overwritten.
    - Start with empty data → first-launch flow.
    - Show notification `n_data_broken` (see design system copy).
    - Log a WARNING with the reason.
