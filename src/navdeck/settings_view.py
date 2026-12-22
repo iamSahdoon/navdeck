@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from navdeck import __version__
-from navdeck.hotkey import format_hotkey, parse_hotkey
+from navdeck.hotkey import VALID_KEYS, format_hotkey, parse_hotkey
 from navdeck.models import DEFAULT_HOTKEY, IdeInfo
 from navdeck.project_store import ProjectStore
 from navdeck.theme import SIZES
@@ -123,7 +123,12 @@ class HotkeyRecorder(QPushButton):
             self._stop()
         elif event.key() not in MODIFIER_KEYS and event.key() != Qt.Key.Key_unknown:
             self._stop()
-            self.recorded.emit(shortcut_text(event.modifiers(), event.key()))
+            # Qt names the typed character: Shift+1 is "!", and other keyboard layouts give other
+            # letters. Windows' own key code is the key itself, and for letters and digits it is
+            # the same number as Qt's.
+            code = event.nativeVirtualKey()
+            key = code if chr(code) in VALID_KEYS else event.key()
+            self.recorded.emit(shortcut_text(event.modifiers(), key))
 
     def focusOutEvent(self, event) -> None:
         """Clicking or tabbing away cancels recording."""

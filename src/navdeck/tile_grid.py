@@ -817,6 +817,8 @@ class TileGrid(QScrollArea):
             self.flip_back()
             self._move(steps[key])
         elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            if event.isAutoRepeat():
+                return  # Enter held down counts once, or it would open the project many times
             focus = QApplication.focusWidget()
             if self.flipped_tile is not None and self.flipped_tile.isAncestorOf(focus):
                 focus.click()  # Enter on a flipped tile presses the button that has focus

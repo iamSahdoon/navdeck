@@ -215,14 +215,17 @@ class MessagePopup(QWidget):
 
 
 class SearchBox(QLineEdit):
-    """The search box. It announces ↓ so the panel can move the highlight into the grid."""
+    """The search box. It announces ↓ so the panel can move the highlight into the grid, and
+    Enter held down counts once."""
 
     down_pressed = Signal()
 
     def keyPressEvent(self, event) -> None:
-        """Report ↓; every other key types as usual."""
+        """Report ↓ and ignore a repeating Enter; every other key types as usual."""
         if event.key() == Qt.Key.Key_Down:
             self.down_pressed.emit()
+        elif event.isAutoRepeat() and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            return  # otherwise holding Enter would open the project many times
         else:
             super().keyPressEvent(event)
 
@@ -415,6 +418,7 @@ class Panel(QWidget):
         """Return the 'No projects match "…"' message with its Clear search link."""
         self.no_results_label = QLabel()
         self.no_results_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.no_results_label.setTextFormat(Qt.TextFormat.PlainText)  # show "<b>" as typed
         self.no_results_label.setWordWrap(True)  # a very long search must not widen the panel
         clear_button = QPushButton(COPY["clear_search"])
         clear_button.setObjectName("linkButton")
@@ -625,6 +629,9 @@ class Panel(QWidget):
         """Slide the panel away. NavDeck keeps running in the tray."""
         if not self.is_open():
             return
+        # The hotkey also works while a menu is open: take the menu (and its submenu) away too.
+        while menu := QApplication.activePopupWidget():
+            menu.close()
         self.hiding = True
         self.grid.flip_back(animate=False)
         self.message.dismiss()
@@ -732,7 +739,12 @@ class Panel(QWidget):
         self.refresh()
         if duplicate is not None:
             self.grid.set_highlight(self.grid.index_of(duplicate.id))  # also scrolls to it
-            self.message.show_message(COPY["msg_duplicate"].format(name=duplicate.name))
+            # Cut a very long name with "…", so the end of the sentence still fits on the line.
+            metrics = self.message.label.fontMetrics()
+            room = SIZES["panel_width"] - 2 * SIZES["panel_padding"]
+            room -= metrics.horizontalAdvance(COPY["msg_duplicate"].format(name=""))
+            name = metrics.elidedText(duplicate.name, Qt.TextElideMode.ElideRight, room)
+            self.message.show_message(COPY["msg_duplicate"].format(name=name))
             # `self` as the timer's owner: if the panel is gone by then, nothing runs.
             QTimer.singleShot(MESSAGE_MS, self, lambda: self._end_duplicate_highlight(duplicate.id))
         elif added is not None:
@@ -916,6 +928,10 @@ class Panel(QWidget):
     def _on_folders_checked(self, missing: set) -> None:
         """The background check finished: redraw if something went missing or came back."""
         if missing == self.missing_ids:
+            return
+        menu = QApplication.activePopupWidget()
+        if menu is not None:  # redrawing now would close it under the user's mouse
+            menu.aboutToHide.connect(self.check_folders)
             return
         self.missing_ids = missing
         # Redrawing makes new tiles, so remember where the user is.

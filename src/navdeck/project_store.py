@@ -56,6 +56,7 @@ class ProjectStore:
         self.settings = Settings()
         self.custom_ides: list[CustomIde] = []
         self.projects: list[Project] = []
+        self.can_save = True  # False = an unreadable data file is still in the way: see save()
 
     # --- Loading and saving ---------------------------------------------------------------
 
@@ -64,8 +65,10 @@ class ProjectStore:
         if not self.file_path.exists():
             return LoadResult(first_launch=True, was_broken=False)
         try:
-            data = json.loads(self.file_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as error:  # ValueError covers bad JSON and bad UTF-8
+            # "utf-8-sig" also accepts the invisible mark (BOM) some editors put at the start.
+            data = json.loads(self.file_path.read_text(encoding="utf-8-sig"))
+        # ValueError covers bad JSON and bad UTF-8; RecursionError is JSON nested absurdly deep.
+        except (OSError, ValueError, RecursionError) as error:
             self._keep_broken_file(str(error))
             return LoadResult(first_launch=True, was_broken=True)
         problem = _structure_problem(data)
@@ -79,6 +82,11 @@ class ProjectStore:
 
     def save(self) -> bool:
         """Write everything to navdeck.json safely. Returns False (and logs) if it failed."""
+        if not self.can_save:
+            # The file there could be a good project list that another program was only holding:
+            # writing now would replace it with this nearly empty one.
+            log.error("not saved: the unreadable %s could not be moved aside", self.file_path)
+            return False
         data = {
             "version": CURRENT_VERSION,
             "settings": asdict(self.settings),
@@ -91,7 +99,11 @@ class ProjectStore:
             self.data_folder.mkdir(parents=True, exist_ok=True)
             # Write a temp file first and swap it in with os.replace: the real file is then
             # either the old complete one or the new complete one, never half-written.
-            with open(temp_path, "w", encoding="utf-8", newline="\n") as file:
+            # Windows allows folder names with half a character in them, which UTF-8 can't write;
+            # "backslashreplace" writes that half as \udXXX, which JSON reads back unchanged.
+            with open(
+                temp_path, "w", encoding="utf-8", errors="backslashreplace", newline="\n"
+            ) as file:
                 file.write(text)
                 file.flush()
                 os.fsync(file.fileno())  # make sure the bytes are on disk before the swap
@@ -102,13 +114,16 @@ class ProjectStore:
         return True
 
     def _keep_broken_file(self, reason: str) -> None:
-        """Rename an unreadable data file so the user keeps it, and start with empty data."""
+        """Rename an unreadable data file so the user keeps it, and start with empty data. If it
+        can't be renamed, it stays where it is and nothing is saved over it."""
         stamp = datetime.now().strftime("%Y-%m-%d-%H%M%S")
         kept_path = self.data_folder / f"navdeck.broken-{stamp}.json"
         try:
             os.replace(self.file_path, kept_path)
         except OSError:
-            log.exception("could not rename the broken data file")
+            self.can_save = False
+            kept_path = self.file_path
+            log.exception("could not rename the unreadable data file; nothing will be saved")
         log.warning("data file could not be read (%s); kept as %s", reason, kept_path.name)
         self.settings, self.custom_ides, self.projects = Settings(), [], []
 
@@ -135,8 +150,9 @@ class ProjectStore:
         return project
 
     def restore_project(self, project: Project) -> None:
-        """Put a removed project back exactly as it was (Undo)."""
-        if self._find(project.id) is None:
+        """Put a removed project back exactly as it was (Undo). Does nothing if its folder was
+        added again in the meantime: a folder is never in the list twice."""
+        if self._find(project.id) is None and self._find_by_path(project.path) is None:
             self.projects.append(project)
             self.save()
 
@@ -303,7 +319,8 @@ def _read_custom_ides(raw: object) -> list[CustomIde]:
         exe_path = entry.get("exe_path") if isinstance(entry, dict) else None
         if isinstance(exe_path, str) and exe_path:
             name = _text_or_none(entry.get("name")) or Path(exe_path).stem
-            ides.append(CustomIde(exe_path=exe_path, name=name))
+            # The path is also the id, so write it the way ids are written (data_model §3).
+            ides.append(CustomIde(exe_path=make_ide_id(exe_path), name=name))
     return ides
 
 
@@ -316,7 +333,8 @@ def _read_projects(raw: object) -> list[Project]:
             continue  # a project without a path is useless
         project = Project(name=_text_or_none(entry.get("name")) or _folder_name(path), path=path)
         # Only replace a default when the file has a value of the right type.
-        if isinstance(entry.get("id"), str):
+        # An id used twice (an entry copied by hand) would mix the two projects up.
+        if isinstance(entry.get("id"), str) and all(p.id != entry["id"] for p in projects):
             project.id = entry["id"]
         if isinstance(entry.get("pinned"), bool):
             project.pinned = entry["pinned"]

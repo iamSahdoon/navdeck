@@ -118,7 +118,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - The hotkey only opens/hides the panel. Opening a project is done from the panel.
 - If the hotkey is already used by another app when NavDeck starts: NavDeck starts normally and shows **one** notification per start: "Ctrl+Alt+P is used by another app. Choose a different shortcut in Settings." Clicking the notification opens the Settings screen.
 - Changeable in Settings (R18).
-- Details (decided 2026-12-16, W2): holding the keys down toggles once (no auto-repeat). Only a click on the clash notification opens Settings; clicks on other notifications do nothing.
+- Details (decided 2026-12-16, W2): holding the keys down toggles once (no auto-repeat). Only a click on the clash notification opens Settings; clicks on other notifications do nothing. Hiding the panel also closes a menu that is open (decided 2026-12-22, fix-edge-cases).
 
 **Acceptance criteria**
 - Given NavDeck is running and the panel is hidden, when the user presses Ctrl+Alt+P in any app, then the panel opens with focus in the search box.
@@ -133,7 +133,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - **Duplicates** (same path, compared case-insensitively after normalising) are not added; the existing tile is highlighted briefly and the message pop-up shows "pearl-pdf is already in NavDeck" (using the existing project's name).
 - Dropping **files** (not folders): ignored, and the message pop-up shows "Drop a folder, not a file". If a drop contains folders and files, the folders are added and the message is shown.
 
-- Details (decided 2026-12-10, C6): adding clears the search box, so the new or existing tile is surely in the grid; a new tile is scrolled into view; the duplicate's tile gets the keyboard highlight (and is scrolled to) for the 4 s the message shows, unless the user starts using the keyboard. In a drop with several kinds of items, the message pop-up shows "Drop a folder, not a file" if anything was not a folder (it replaces the duplicate message), otherwise the last duplicate's message. Anything that isn't a local folder (a file, a web link) counts as "not a folder".
+- Details (decided 2026-12-10, C6): adding clears the search box, so the new or existing tile is surely in the grid; a new tile is scrolled into view; the duplicate's tile gets the keyboard highlight (and is scrolled to) for the 4 s the message shows, unless the user starts using the keyboard. In a drop with several kinds of items, the message pop-up shows "Drop a folder, not a file" if anything was not a folder (it replaces the duplicate message), otherwise the last duplicate's message. Anything that isn't a local folder (a file, a web link) counts as "not a folder". A very long name in the duplicate message is cut with "…", so the whole sentence fits (decided 2026-12-22, fix-edge-cases).
 
 **Acceptance criteria**
 - Given an empty list, when the user adds `D:\Code\pearl-pdf`, then a tile named "pearl-pdf" appears and `navdeck.json` contains it.
@@ -152,6 +152,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - Removed **instantly**, no confirmation. The folder on disk is **never** touched.
 - The Undo bar shows "pearl-pdf removed · Undo" for 5 seconds. *Undo* restores the project exactly (same id, name, path, pin, label, saved IDE, added date).
 - Removing another project while the Undo bar shows replaces it; only the latest removal can be undone.
+- If the folder was added again before *Undo* is clicked, *Undo* changes nothing: a folder is never in the list twice (decided 2026-12-22, fix-edge-cases).
 
 **Acceptance criteria**
 - When the user removes "pearl-pdf", then its tile disappears, the Undo bar appears, and `navdeck.json` no longer contains it.
@@ -188,7 +189,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - *Locate folder…* opens the folder picker; the chosen path replaces the old path; name, pin, label and saved IDE are kept. If the chosen folder is already another project: the message pop-up shows "That folder is already in NavDeck" and nothing changes.
 - *Remove* behaves exactly like R06 (with Undo).
 - When a folder comes back (e.g. a USB drive is plugged in), the next check shows the tile as normal again.
-- Details (decided 2026-12-11, C7): a folder found missing on click is dimmed and flipped where it is; it moves to the end of the grid the next time the grid is redrawn (search, any change, panel opening). Clicking a dimmed tile whose folder has come back opens it. Only one tile is flipped at a time.
+- Details (decided 2026-12-11, C7): a folder found missing on click is dimmed and flipped where it is; it moves to the end of the grid the next time the grid is redrawn (search, any change, panel opening). Clicking a dimmed tile whose folder has come back opens it. Only one tile is flipped at a time. A check that finds a change while a menu is open leaves the menu alone and runs again when it closes (decided 2026-12-22, fix-edge-cases).
 
 **Acceptance criteria**
 - Given a project whose folder was deleted, when the panel opens, then within 2 s its tile is dimmed with "Folder not found".
@@ -209,7 +210,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
   - No IDE at all (or user skipped the picker) → nothing opens; notification "No IDE found. Choose one in Settings."
   - The IDE program fails to start → notification "Couldn't open pearl-pdf in VS Code. Try Open with, or check the IDE." and details in the log. NavDeck cannot detect an IDE that starts and then crashes (accepted).
 
-- Details (decided 2026-12-11, C7): an IDE counts as "found" only while its `.exe` exists, custom IDEs included. When a saved or default IDE isn't found, NavDeck looks for IDEs again right then, before choosing the fallback. A double-click on a tile counts as one click.
+- Details (decided 2026-12-11, C7): an IDE counts as "found" only while its `.exe` exists, custom IDEs included. When a saved or default IDE isn't found, NavDeck looks for IDEs again right then, before choosing the fallback. A double-click on a tile counts as one click, and so does holding Enter down (decided 2026-12-22, fix-edge-cases).
 
 **Acceptance criteria**
 - Given VS Code is the default and the project has no saved IDE, when the user clicks the tile, then VS Code starts with that folder and the notification appears.
@@ -285,7 +286,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - Invalid combination → "Use Ctrl or Alt with one letter, number or F-key." and the old hotkey stays.
 - Combination used by another app → "That shortcut is in use by another app. Try another." and the old hotkey stays.
 - A valid new hotkey replaces the old one immediately and is saved.
-- Details (decided 2026-12-16, W2): Windows gives a shortcut another app has registered straight to that app, so the recorder never sees it; "in use" therefore shows mainly for *Reset to Ctrl+Alt+P* and *Reset all settings* while another app has Ctrl+Alt+P. Pressing NavDeck's own current hotkey while recording just ends recording (nothing changes, the panel stays open).
+- Details (decided 2026-12-16, W2): Windows gives a shortcut another app has registered straight to that app, so the recorder never sees it; "in use" therefore shows mainly for *Reset to Ctrl+Alt+P* and *Reset all settings* while another app has Ctrl+Alt+P. Pressing NavDeck's own current hotkey while recording just ends recording (nothing changes, the panel stays open). Digits with Shift (Ctrl+Shift+1) and keys on other keyboard layouts are read by their physical key (decided 2026-12-22, fix-edge-cases).
 
 **Acceptance criteria**
 - When the user records Ctrl+Shift+K, then the old hotkey stops working, the new one toggles the panel, and the tray tooltip updates.
@@ -354,6 +355,7 @@ Each feature lists: behaviour, acceptance criteria (Given/When/Then), and edge c
 - Saving writes a temporary file then swaps it into place, so the data file is never half-written.
 - Reading is tolerant: missing fields get their default values.
 - If the data file cannot be read (invalid JSON, wrong structure, or a newer `version` than this NavDeck understands): NavDeck renames it to `navdeck.broken-<YYYY-MM-DD-HHMMSS>.json`, starts with empty data (first-launch flow), and shows "Your NavDeck data couldn't be read, so NavDeck started fresh. The old file was kept in the NavDeck data folder."
+- If the unreadable file can't be renamed either (another program is holding it), it stays where it is and NavDeck saves nothing until it is started again, so a good project list is never overwritten (decided 2026-12-22, fix-edge-cases).
 - Data folder: `%LOCALAPPDATA%\NavDeck\` (installed) or `dev-data\` in the repository (running from source).
 - Details: `data_model.md`.
 

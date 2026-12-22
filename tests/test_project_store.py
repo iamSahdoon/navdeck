@@ -2,10 +2,11 @@
 
 import json
 import os
+from pathlib import Path
 
 import pytest
 
-from navdeck.models import LABEL_LIVE, Project
+from navdeck.models import LABEL_LIVE, Project, make_ide_id
 from navdeck.project_store import ProjectStore, get_data_folder
 
 
@@ -294,3 +295,68 @@ def test_save_creates_the_data_folder_and_leaves_no_temp_file(tmp_path):
 def test_data_folder_from_source_is_dev_data():
     """Running from source (not frozen), data goes to dev-data/ in the repository."""
     assert get_data_folder().name == "dev-data"
+
+
+# --- Edge cases (fix-edge-cases) --------------------------------------------------------------
+
+
+def test_a_locked_file_is_never_overwritten(tmp_path, monkeypatch):
+    """Another program holds the good file at start, so it can't be read or renamed: NavDeck
+    starts empty, but must not save that emptiness over the user's projects."""
+    new_store(tmp_path).add_project(r"D:\Code\one")
+
+    def locked(*args, **kwargs):
+        raise PermissionError("in use by another program")
+
+    monkeypatch.setattr(Path, "read_text", locked)
+    monkeypatch.setattr(os, "replace", locked)
+    store = ProjectStore(tmp_path)
+    assert store.load().was_broken is True
+    monkeypatch.undo()  # the other program let go
+    store.set_default_ide(None)  # what "Skip for now" does
+    assert store.save() is False
+    assert [project.name for project in reload(tmp_path).projects] == ["one"]
+
+
+def test_a_file_saved_with_a_bom_still_loads(tmp_path):
+    """Some editors put an invisible mark (BOM) at the start of a UTF-8 file."""
+    text = json.dumps({"projects": [{"path": r"D:\Code\one"}]})
+    (tmp_path / "navdeck.json").write_text(text, encoding="utf-8-sig")
+    assert [project.name for project in reload(tmp_path).projects] == ["one"]
+
+
+def test_absurdly_nested_json_counts_as_broken(tmp_path):
+    write_data_file(tmp_path, "[" * 200_000)
+    assert ProjectStore(tmp_path).load().was_broken is True
+
+
+def test_a_folder_name_utf8_cannot_write_is_saved(tmp_path):
+    """Windows allows half a character (a lone surrogate) in a folder name."""
+    path = "D:\\Code\\caf\u00e9 \ud800"
+    new_store(tmp_path).add_project(path)
+    assert [project.path for project in reload(tmp_path).projects] == [path]
+
+
+def test_an_id_used_twice_in_the_file_is_replaced(tmp_path):
+    entries = [{"id": "same", "path": r"D:\Code\one"}, {"id": "same", "path": r"D:\Code\two"}]
+    write_data_file(tmp_path, json.dumps({"projects": entries}))
+    first, second = reload(tmp_path).projects
+    assert first.id == "same"
+    assert second.id != "same"
+
+
+def test_a_custom_ide_path_with_capitals_in_the_file_can_be_removed(tmp_path):
+    write_data_file(tmp_path, json.dumps({"custom_ides": [{"exe_path": r"C:\Tools\Ed.exe"}]}))
+    store = reload(tmp_path)
+    assert store.custom_ides[0].name == "Ed"
+    store.remove_custom_ide(make_ide_id(r"C:\Tools\Ed.exe"))
+    assert store.custom_ides == []
+
+
+def test_undo_after_adding_the_folder_again_makes_no_duplicate(tmp_path):
+    store = new_store(tmp_path)
+    removed, _ = store.add_project(r"D:\Code\one")
+    store.remove_project(removed.id)
+    again, _ = store.add_project(r"D:\Code\one")
+    store.restore_project(removed)
+    assert store.projects == [again]
