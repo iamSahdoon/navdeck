@@ -1982,7 +1982,7 @@ is_newer("v1.10.0", "1.9.0")
 "1.10.0" > "1.9.0"
 exit()
 ```
-The first line asks the real GitHub and gives the newest release's version, such as `'1.0.1'`. Then `True` and `False`: numbers versus text.
+The first line asks the real GitHub and gives the newest release's version, such as `'1.0.2'`. Then `True` and `False`: numbers versus text.
 
 **Exercise:** switch your internet off and call `fetch_latest_version()` again. You get nothing (`None`) and no error. Switch it on again.
 
@@ -2014,7 +2014,7 @@ A real product: `NavDeck-Setup-1.0.0.exe`, which installs NavDeck on a PC withou
 | `packaging/navdeck.spec` | PyInstaller's recipe: your code + Python + PySide6 + icons → `dist/NavDeck/`. | Starts from `src/navdeck/__main__.py`. |
 | `packaging/version_info.txt` | The details Windows shows under Properties → Details. | Used by the spec. |
 | `packaging/navdeck.iss` | Inno Setup's recipe: `dist/NavDeck/` → one installer file. | Per-user install, Start menu, uninstaller. |
-| `src/navdeck/__init__.py` | `__version__ = "1.0.1"`. | Settings footer and update check. |
+| `src/navdeck/__init__.py` | `__version__ = "1.0.2"`. | Settings footer and update check. |
 | `docs/user_manual.md`, `README.md`, `LICENSE`, `CONTRIBUTING.md` | For users and for other developers. | — |
 
 Two steps: **PyInstaller** makes a folder that runs without Python, then **Inno Setup** packs that folder into an installer. For Electron, electron-builder does both.
@@ -2094,7 +2094,7 @@ Build the app folder yourself, if you like (it takes a few minutes and writes on
 pyinstaller packaging/navdeck.spec --noconfirm
 ```
 
-**Exercise:** find the version number in all four files. Search for `1.0.1` in VS Code (Ctrl+Shift+F). Where is it written as `(1, 0, 1, 0)`, and why four numbers? (`version_info.txt`: Windows' file versions always have four parts.)
+**Exercise:** find the version number in all four files. Search for `1.0.2` in VS Code (Ctrl+Shift+F). Where is it written as `(1, 0, 2, 0)`, and why four numbers? (`version_info.txt`: Windows' file versions always have four parts.)
 
 #### 7. Check yourself
 1. Why one-folder instead of one-file?

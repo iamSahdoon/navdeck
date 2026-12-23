@@ -33,8 +33,9 @@ All stages run **locally (Windows)**.
 | Walkthrough | Final teaching walkthrough (`LEARNING.md` C2 onward) | Opus | Done — 2026-12-22 · branch `claude/docs-learning-walkthrough` |
 | fix-edge-cases | Full edge-case test pass and its fixes | Opus | Done — 2026-12-22 · branch `claude/fix-edge-cases`, PR [#18](https://github.com/iamSahdoon/navdeck/pull/18), merged |
 | release-1.0.1 | Release 1.0.1 with those fixes | Opus | Done — 2026-12-22 · branch `claude/release-1-0-1`, PR [#19](https://github.com/iamSahdoon/navdeck/pull/19), merged; release [v1.0.1](https://github.com/iamSahdoon/navdeck/releases/tag/v1.0.1) published |
-| docs-readme-redesign | README redesign, sponsor link | Opus | Waiting for merge — 2026-12-23 · branch `claude/docs-readme-redesign`, PR [#21](https://github.com/iamSahdoon/navdeck/pull/21) |
-| license-gpl-3 | Licence change to GPL-3.0, licence texts in the installer | Opus | Waiting for merge — 2026-12-23 · branch `claude/license-gpl-3`, PR [#22](https://github.com/iamSahdoon/navdeck/pull/22) |
+| docs-readme-redesign | README redesign, sponsor link | Opus | Done — 2026-12-23 · branch `claude/docs-readme-redesign`, PR [#21](https://github.com/iamSahdoon/navdeck/pull/21), merged |
+| license-gpl-3 | Licence change to GPL-3.0, licence texts in the installer | Opus | Done — 2026-12-23 · branch `claude/license-gpl-3`, PR [#22](https://github.com/iamSahdoon/navdeck/pull/22), merged |
+| release-1.0.2 | Release 1.0.2: GPL-3.0, licence texts, no stray OpenSSL files | Opus | Waiting for merge, then publishing — 2026-12-23 · branch `claude/release-1-0-2`, PR [#23](https://github.com/iamSahdoon/navdeck/pull/23) |
 
 Status values: **Not started** · **In progress — stopped at step N: <what's next>** (so a new session can resume) · **Done** (with PR link and date).
 
@@ -181,6 +182,9 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-23 · docs-readme-redesign · Donations go through Ko-fi (`ko-fi.com/saboo22`): README badge and section, plus `.github/FUNDING.yml` for GitHub's Sponsor button. First goals: a code-signing certificate and a Mac version. The Mac version is a goal without a date and stays out of scope for v1 (`requirements.md`) · Sabique's wording · README.md
 - 2026-12-23 · license-gpl-3 · NavDeck changes from MIT to **GPL-3.0** (`GPL-3.0-only`): anyone who shares a changed version must share its source too. Versions 1.0.0 and 1.0.1 stay MIT for those who have them · Sabique's choice: a closed, paid copy would bother him; he is the only author, so no one else had to agree · LICENSE, README.md
 - 2026-12-23 · license-gpl-3 · The installer now adds `LICENSE.txt` and `licenses\` (notices, LGPL-3.0, Python's licence) next to `NavDeck.exe`; 1.0.0 and 1.0.1 shipped Qt without them. The bundle also holds Qt Virtual Keyboard files, which are GPL-3.0 only, another reason for GPL-3.0 · Qt's licence asks for this in every copy · packaging/licenses, tech_stack.md §11
+- 2026-12-23 · release-1.0.2 · Version **1.0.2**, the first one under GPL-3.0. No app code changed since 1.0.1 except the version number · The licence texts reach users only with a new installer · —
+- 2026-12-23 · release-1.0.2 · `navdeck.spec` leaves out Qt's OpenSSL plugin and its two DLLs, which PyInstaller had copied from the MySQL program on Sabique's PC. The app folder is 9 MB smaller · An installer must not depend on what else is on the PC, and NavDeck never uses them · packaging/navdeck.spec, tech_stack §11
+- 2026-12-23 · release-1.0.2 · **Upgrade 1.0.1 → 1.0.2 checked** in a throwaway folder (same recipe without shortcut, registry and uninstall sections): old libraries gone, licence files added, nothing else different. `NavDeck.exe` from that folder started and, as a second copy, opened the running one's panel; the update check reached GitHub over HTTPS. The running copy was a test build with the same code that leaves the start-up list alone. In a first try that test build crashed (its own patch, not the app), so the real `NavDeck.exe` started normally and wrote its test path to the start-up list; put back at once. Rule: check that the test copy runs before starting the real one · — · —
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
