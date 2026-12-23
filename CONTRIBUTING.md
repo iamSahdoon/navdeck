@@ -10,7 +10,7 @@ Before proposing a feature, check *Out of scope (v1)* in `docs/requirements.md`.
 
 ## Changing the code
 
-1. Set up from source (see `README.md` → *Run from source*).
+1. Set up from source (see `README.md` → *Building from source*).
 2. Make a branch, keep the change focused, and follow the existing style: a docstring on every file and public function, short comments that explain *why*, type hints on inputs and outputs, no clever one-liners.
 3. Respect the two architecture rules: Windows APIs (`winreg`, `ctypes`) only in `src/navdeck/platform_support/windows.py`, and no Qt in `models`, `project_store`, `ide_launcher`, `hotkey` or `theme`.
 4. Add or update tests, then run:

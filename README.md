@@ -1,39 +1,106 @@
-# NavDeck
+<div align="center">
+  <img src="assets/navdeck.svg" alt="NavDeck app icon" width="96">
+  <h1>NavDeck</h1>
+  <p><strong>Every project, one click away.</strong></p>
+  <p>A small Windows tray app that opens your development projects in your IDE. No account, no ads, no telemetry.</p>
 
-A small Windows tray app for opening your development projects quickly.
+  <p>
+    <a href="https://github.com/iamSahdoon/navdeck/releases/latest"><img src="https://img.shields.io/github/v/release/iamSahdoon/navdeck?style=flat-square&color=C74F08" alt="Latest release"></a>
+    <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-333?style=flat-square" alt="Platform: Windows 10 and 11">
+    <img src="https://img.shields.io/badge/built%20with-Python%20%2B%20Qt-333?style=flat-square" alt="Built with Python and Qt">
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-333?style=flat-square" alt="License: MIT"></a>
+    <a href="https://ko-fi.com/saboo22"><img src="https://img.shields.io/badge/Ko--fi-support-C74F08?style=flat-square&logo=kofi&logoColor=white" alt="Support NavDeck on Ko-fi"></a>
+  </p>
 
-Press **Ctrl+Alt+P** (or click the tray icon), see your projects as tiles in a panel that looks like part of Windows, and click one to open it in your IDE, always in a **new window**, so a reference project can sit next to the one you're working on.
+  <p>
+    <a href="https://github.com/iamSahdoon/navdeck/releases/latest">Download</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#installation">Installation</a> ·
+    <a href="docs/user_manual.md">User manual</a> ·
+    <a href="#building-from-source">Build from source</a> ·
+    <a href="https://github.com/iamSahdoon/navdeck/issues">Issues</a> ·
+    <a href="#support-navdeck">Support</a>
+  </p>
+</div>
 
-| Accent colour | Dark | Light |
-|---|---|---|
-| ![NavDeck on an accent-coloured taskbar](docs/images/panel-accent.png) | ![NavDeck in dark mode](docs/images/panel-dark.png) | ![NavDeck in light mode](docs/images/panel-light.png) |
+<p align="center">
+  <img src="docs/images/demo.webp" alt="Animation: pressing Ctrl+Alt+P opens the NavDeck panel above the Windows tray; clicking the moon-bakery project opens it in a code editor" width="100%">
+</p>
 
-**Why:** opening a different project through *File → Open Folder* and a few drives' worth of folders is slow, and developers do it many times a day.
+## Why NavDeck
+
+Opening another project usually means *File → Open Folder*, then clicking through a few drives' worth of folders. Developers do that many times a day.
+
+With NavDeck you press **Ctrl+Alt+P** in any app and click the project. It always opens in a **new window**, so a reference project can sit next to the one you're working on.
+
+## Table of contents
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Building from source](#building-from-source)
+- [Project structure](#project-structure)
+- [Adding a new platform](#adding-a-new-platform)
+- [Contributing](#contributing)
+- [Support NavDeck](#support-navdeck)
+- [License](#license)
 
 ## Features
 
-- **Instant panel** above the tray: global hotkey or tray click; stays open while you open several projects.
-- **Seamless 3-column grid** of square tiles; search as you type; full keyboard use.
-- **One click opens a project** in your IDE: VS Code, Cursor, IntelliJ IDEA, PyCharm, Android Studio (found automatically, with versions) or any program you browse to.
-- **Open with ▸** (once) and **Always open with ▸** (per project).
-- **Pin** projects to the top; **labels**: Live, In Progress, Completed.
-- **Missing folders** are dimmed and can be located again or removed.
-- **Add** by the + button or by dragging folders onto the panel; **remove** with Undo.
-- **Native look:** follows Windows' accent, dark/light mode, transparency, animations and High Contrast, live.
-- **Start with Windows**, single copy, a daily update check, and everything saved immediately and safely.
-- Private: no account, no telemetry; the only network use is the daily check for a new release.
+**Opening projects**
+- **Instant panel:** a global hotkey or a click on the tray icon opens it above the tray. It stays open, so you can open several projects in a row.
+- **Your IDEs, found automatically:** VS Code, Cursor, IntelliJ IDEA, PyCharm and Android Studio, or any other program you browse to.
+- **Open with:** open a project once in another IDE, or choose one IDE that this project always uses.
+- **Search as you type** and full keyboard use, from the first letter to Enter.
 
-## Install
+**Keeping order**
+- **Pins and labels:** keep favourites at the top and mark projects as Live, In Progress or Completed.
+- **Quick to fill:** add projects with the + button or drop folders onto the panel. Removing one has Undo and never touches the folder on your disk.
+- **Missing folders** are dimmed. Point NavDeck to the new place, and the name, pin, label and IDE stay.
 
-1. Download `NavDeck-Setup-1.0.1.exe` from **[Releases](https://github.com/iamSahdoon/navdeck/releases/latest)**.
-2. Run it. It installs for your user only (no administrator rights).
-3. If Windows shows "Windows protected your PC": **More info → Run anyway** (NavDeck isn't code-signed).
+**Part of Windows**
+- **Native look:** follows your accent colour, dark or light mode, transparency, animations and High Contrast, live.
+- **Starts with Windows** if you want it to, and tells you when a new version is out.
+- **Private:** your data stays in one file on your PC. The only network use is a daily check for a new release on GitHub.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/looks.webp" alt="The NavDeck panel in three looks: Windows accent colour, dark and light" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/images/features.webp" alt="Four NavDeck screens: searching projects, the right-click menu with Open with and a list of IDEs, a missing folder with a Locate folder button, and Settings" width="100%">
+</p>
+
+## Installation
+
+1. Download `NavDeck-Setup-<version>.exe` from the [latest release](https://github.com/iamSahdoon/navdeck/releases/latest).
+2. Run it. It installs for your user only, without administrator rights.
+3. Choose your default IDE on the first start. NavDeck then waits in the tray, next to the clock.
+
+> [!NOTE]
+> NavDeck isn't code-signed yet, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**.
+
+**Requirements:** Windows 10 (21H2 or newer) or Windows 11, 64-bit. Designed for Windows 11, tested on Windows 10.
+
+To update, run the new installer over the old version. Your projects and settings are kept.
+
+## Usage
+
+| To… | Do this |
+| --- | --- |
+| **Open the panel** | Press **Ctrl+Alt+P** or click the tray icon. The same again, or **Esc**, hides it. |
+| **Add a project** | Click **+**, or drag folders from File Explorer onto the panel. |
+| **Open a project** | Click its tile, or type a few letters and press **Enter**. |
+| **Use another IDE** | Right-click the tile, then **Open with** (once) or **Always open with**. |
+| **Pin or label** | Right-click the tile, then **Pin** or **Label**. |
+| **Change the hotkey** | Click the gear, then the shortcut next to **Global hotkey**, and press a new one. |
 
 Everything else, from first launch to uninstalling, is in the **[user manual](docs/user_manual.md)**.
 
-Requirements: Windows 10 21H2 or newer, or Windows 11, 64-bit. **Designed for Windows 11, tested on Windows 10.**
-
-## Run from source
+## Building from source
 
 You need **Python 3.14** and Git. In PowerShell:
 
@@ -46,9 +113,10 @@ pip install -e ".[dev]"
 python -m navdeck
 ```
 
-From source NavDeck keeps its data in `dev-data\` inside the repository, never in the installed app's data folder.
+From source, NavDeck keeps its data in `dev-data\` inside the repository, never in the installed app's data folder.
 
-Checks:
+<details>
+<summary><b>Run the checks</b></summary>
 
 ```powershell
 ruff format .
@@ -56,19 +124,31 @@ ruff check .
 pytest
 ```
 
-Build the app and the installer (needs [Inno Setup 6](https://jrsoftware.org/isdl.php)):
+</details>
+
+<details>
+<summary><b>Build the app and the installer</b></summary>
+
+This also needs [Inno Setup 6](https://jrsoftware.org/isdl.php).
 
 ```powershell
 pyinstaller packaging/navdeck.spec --noconfirm
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" packaging\navdeck.iss
 ```
 
-This gives `dist\NavDeck\NavDeck.exe` and `dist\NavDeck-Setup-<version>.exe`.
+You get `dist\NavDeck\NavDeck.exe` and `dist\NavDeck-Setup-<version>.exe`.
+
+</details>
 
 ## Project structure
 
+NavDeck is written in Python 3.14 with PySide6 (Qt), its only runtime dependency. The documents in `docs/` describe every behaviour, colour and text; [docs/architecture.md](docs/architecture.md) explains how the modules fit together.
+
+<details>
+<summary><b>Show the folders</b></summary>
+
 ```
-src/navdeck/          the app (Python 3.14 + PySide6 6.12)
+src/navdeck/          the app
   app.py              start-up and wiring
   panel.py            the panel window and its screens
   tile_grid.py        tiles, grid, keyboard, right-click menu
@@ -88,27 +168,42 @@ packaging/            PyInstaller spec, version info, Inno Setup script
 docs/                 requirements, design system, architecture, data model, user manual
 ```
 
-The design documents in `docs/` describe every behaviour, colour and text in detail; `docs/architecture.md` explains how the modules fit together.
+</details>
 
 ## Adding a new platform
 
-NavDeck runs on Windows, but everything system-specific sits behind one small contract in `src/navdeck/platform_support/base.py`. The rest of the app only calls these functions:
+NavDeck runs on Windows today, but everything system-specific sits behind one small contract in `src/navdeck/platform_support/base.py`.
+
+<details>
+<summary><b>What a macOS or Linux version needs</b></summary>
+
+The rest of the app only calls these functions:
 
 | Function | What it does |
-|---|---|
+| --- | --- |
 | `detect_ides()` | Find installed IDEs. |
 | `get_appearance()` | Read the system look (dark mode, transparency, contrast, animations). |
 | `apply_window_material(hwnd, translucent)` | Blur behind the panel; return False if not possible. |
-| `start_hotkey(hotkey, on_pressed)` / `stop_hotkey()` | Register / remove the global hotkey. |
+| `start_hotkey(hotkey, on_pressed)` / `stop_hotkey()` | Register or remove the global hotkey. |
 | `set_start_with_windows(enabled, exe_path)` | Start at sign-in, or not. |
 | `open_in_file_manager(folder)` | Show a folder in the file manager. |
 
-To add macOS or Linux: create `platform_support/<system>.py` with these functions (copy `unsupported.py`, which keeps the app running with safe defaults), choose it in `platform_support/__init__.py`, and run `tests/test_platform_contract.py`. Only that file may import system-specific modules.
+Create `platform_support/<system>.py` with these functions (copy `unsupported.py`, which keeps the app running with safe defaults), choose it in `platform_support/__init__.py`, and run `tests/test_platform_contract.py`. Only that file may import system-specific modules.
+
+</details>
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports and ideas are welcome in the [issues](https://github.com/iamSahdoon/navdeck/issues). To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+
+## Support NavDeck
+
+NavDeck is free and open source, for everyone. Donations help keep it going: new features, bug fixes and improvements. The first goals are a code-signing certificate, so Windows can see who made the app when you install it, and a Mac version.
+
+<a href="https://ko-fi.com/saboo22"><img src="https://img.shields.io/badge/Support%20NavDeck%20on%20Ko--fi-C74F08?style=for-the-badge&logo=kofi&logoColor=white" alt="Support NavDeck on Ko-fi"></a>
+
+A star on GitHub helps too: it makes NavDeck easier to find.
 
 ## License
 
-[MIT](LICENSE). Icons: [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft, MIT (`assets/icons/LICENSE`).
+[MIT](LICENSE). Icons: [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft, MIT ([license](assets/icons/LICENSE)).

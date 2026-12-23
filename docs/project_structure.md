@@ -15,9 +15,11 @@ navdeck/                              ← repository root (folder on your PC, pr
 ├── MASTER_PROMPT.md                  ← the build plan: stages S0 … F1
 ├── PROGRESS.md                       ← stage tracker, decisions, departures, open questions
 ├── LEARNING.md                       ← your Python/Qt learning journal (filled each stage)
-├── README.md                         ← what NavDeck is, screenshots, install, run from source (written in F1; short placeholder from S0)
+├── README.md                         ← what NavDeck is, demo, screenshots, install, usage, building from source, support link (redesigned 2026-12-23)
 ├── LICENSE                           ← MIT licence (F1)
 ├── CONTRIBUTING.md                   ← how to report bugs and send changes (F1)
+├── .github/
+│   └── FUNDING.yml                   ← the Ko-fi page behind GitHub's "Sponsor" button
 ├── pyproject.toml                    ← dependencies + Ruff + pytest settings (like package.json)
 ├── .gitignore                        ← .venv/, dev-data/, build/, dist/, *.exe, __pycache__/, caches, *.log, .env, local settings (full list: MASTER_PROMPT.md Part C3)
 ├── docs/
@@ -30,7 +32,7 @@ navdeck/                              ← repository root (folder on your PC, pr
 │   ├── development_approach.md       ← HOW we build (stages, rules, testing, PRs)
 │   ├── how_this_project_is_organised.md ← plain-language one-pager for you
 │   ├── user_manual.md                ← for NavDeck users (written in F1)
-│   └── images/                       ← README screenshots of the panel (F1)
+│   └── images/                       ← README pictures: demo.webp (animation), looks.webp, features.webp
 ├── src/
 │   └── navdeck/                      ← the Python package (import name: navdeck)
 │       ├── __init__.py               ← __version__
