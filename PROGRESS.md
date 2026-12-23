@@ -33,6 +33,7 @@ All stages run **locally (Windows)**.
 | Walkthrough | Final teaching walkthrough (`LEARNING.md` C2 onward) | Opus | Done — 2026-12-22 · branch `claude/docs-learning-walkthrough` |
 | fix-edge-cases | Full edge-case test pass and its fixes | Opus | Done — 2026-12-22 · branch `claude/fix-edge-cases`, PR [#18](https://github.com/iamSahdoon/navdeck/pull/18), merged |
 | release-1.0.1 | Release 1.0.1 with those fixes | Opus | Done — 2026-12-22 · branch `claude/release-1-0-1`, PR [#19](https://github.com/iamSahdoon/navdeck/pull/19), merged; release [v1.0.1](https://github.com/iamSahdoon/navdeck/releases/tag/v1.0.1) published |
+| docs-readme-redesign | README redesign, sponsor link | Opus | Waiting for merge — 2026-12-23 · branch `claude/docs-readme-redesign`, PR [#21](https://github.com/iamSahdoon/navdeck/pull/21) |
 
 Status values: **Not started** · **In progress — stopped at step N: <what's next>** (so a new session can resume) · **Done** (with PR link and date).
 
@@ -174,6 +175,9 @@ Decisions made during the build (newest at the bottom). Format: `YYYY-MM-DD · S
 - 2026-12-22 · release-1.0.1 · The Qt class table in `tech_stack.md` §5 now lists the classes the code uses (closes the Walkthrough open question, option (a)); `QStyleHints` was also unused and went too, and `data_model.md` no longer names `QStandardPaths` as a dependency · Docs must match the code · tech_stack §5, data_model
 - 2026-12-22 · release-1.0.1 · **Upgrade 1.0.0 → 1.0.1 checked.** In a throwaway folder (same recipe, other AppId): Setup closed the running 1.0.0, removed its old libraries, `navdeck.json` stayed byte-for-byte the same, uninstalling kept the data. On the real app, Claude's silent install from inside the Claude app did not show up in Windows search (likely cause, not confirmed: Windows gives that app a private copy of AppData); Sabique then ran the installer from File Explorer and it works. So: real installs are run by Sabique, not from Claude's shell · — · —
 - 2026-12-22 · release-1.0.1 · Checked after publishing: the downloaded installer is identical to the tested one (SHA-256); run from source as 1.0.0, NavDeck announced "NavDeck 1.0.1 is available" once, not again on the next start, and showed the Settings line; run as 1.0.1 it announced nothing. Not verified: clicks and keys in the installed window, Windows 11 · — · —
+- 2026-12-23 · docs-readme-redesign · The README follows the layout of the `ytm-rs` (Aeri) README: centred icon and pitch, flat badges, link row, large animation, features by topic, usage table, folded details · Sabique's request, so the repository looks professional · README.md
+- 2026-12-23 · docs-readme-redesign · README pictures: `looks.webp` and `features.webp` are real panel renders (`QWidget.grab()` at 2×) with invented sample projects; `demo.webp` is a cut from the launch film, where the panel is redrawn from the app's sizes, colours and icons. They replace the three `panel-*.png` files · Sharp on high-resolution screens, 2.7 MB together · docs/images
+- 2026-12-23 · docs-readme-redesign · Donations go through Ko-fi (`ko-fi.com/saboo22`): README badge and section, plus `.github/FUNDING.yml` for GitHub's Sponsor button. First goals: a code-signing certificate and a Mac version. The Mac version is a goal without a date and stays out of scope for v1 (`requirements.md`) · Sabique's wording · README.md
 
 ## Departures
 Changes from the plan, and ideas deliberately deferred. Format: `YYYY-MM-DD · Stage · What changed / idea · Why`.
