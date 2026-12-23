@@ -177,5 +177,5 @@ pip install -e ".[dev]"         # NavDeck in editable mode + dev tools
 ## 13. Deliberately deferred / not used
 
 - No pywin32, keyboard/pynput (hotkey), requests (HTTP), pydantic (validation), SQLite (database), QML, Nuitka, auto-update frameworks, code signing.
-- macOS/Linux platform modules (structure ready; not built).
+- macOS/Linux platform modules (structure ready; not built; help wanted in the [macOS](https://github.com/iamSahdoon/navdeck/issues/25) and [Linux](https://github.com/iamSahdoon/navdeck/issues/26) issues).
 - *Why:* each would add size, learning or moving parts without a v1 need.

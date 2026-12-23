@@ -417,7 +417,7 @@ Footer: "NavDeck vX.Y.Z" (+ update line when available, R26).
 
 ## 7. Out of scope (v1)
 
-Git branch/status · recent files · last-opened time · auto-scan for projects · tech-stack icons · quick actions (terminal, run command) · rename · drag-to-reorder · custom labels · label filter · cloud sync · theme switcher · macOS/Linux builds (code is structured so they can be added) · fully automatic updates · full app window · multi-language UI · in-app Help link · data backups · data migrations.
+Git branch/status · recent files · last-opened time · auto-scan for projects · tech-stack icons · quick actions (terminal, run command) · rename · drag-to-reorder · custom labels · label filter · cloud sync · theme switcher · macOS/Linux builds (code is structured so they can be added; since 2026-12-23 contributions are welcome, see `CONTRIBUTING.md`) · fully automatic updates · full app window · multi-language UI · in-app Help link · data backups · data migrations.
 
 ## 8. Traceability
 
