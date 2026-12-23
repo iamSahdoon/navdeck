@@ -6,7 +6,7 @@
 ; NavDeck's data (%LOCALAPPDATA%\NavDeck) is never touched, so upgrades and reinstalls keep it.
 
 ; Keep the version the same as src/navdeck/__init__.py.
-#define AppVersion "1.0.1"
+#define AppVersion "1.0.2"
 
 [Setup]
 ; The AppId never changes: it is how a newer installer finds and replaces the installed NavDeck.

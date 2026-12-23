@@ -10,6 +10,11 @@ a = Analysis(
     pathex=["../src"],  # where the navdeck package lives
     datas=[("../assets", "assets")],  # icons; the app finds them through sys._MEIPASS
 )
+# NavDeck uses Qt's network module only to stay a single copy, never for secure connections, so
+# Qt's OpenSSL part stays out. PyInstaller would take its DLLs from any program on this PC's PATH
+# (here MySQL's). Python brings its own OpenSSL for the update check.
+QT_OPENSSL = ("libcrypto-3-x64.dll", "libssl-3-x64.dll", "qopensslbackend.dll")
+a.binaries = [file for file in a.binaries if not file[0].endswith(QT_OPENSSL)]
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
