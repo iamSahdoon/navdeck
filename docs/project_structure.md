@@ -16,7 +16,7 @@ navdeck/                              ← repository root (folder on your PC, pr
 ├── PROGRESS.md                       ← stage tracker, decisions, departures, open questions
 ├── LEARNING.md                       ← your Python/Qt learning journal (filled each stage)
 ├── README.md                         ← what NavDeck is, demo, screenshots, install, usage, building from source, support link (redesigned 2026-12-23)
-├── LICENSE                           ← MIT licence (F1)
+├── LICENSE                           ← GPL-3.0 (since 2026-12-23; 1.0.0 and 1.0.1 were MIT)
 ├── CONTRIBUTING.md                   ← how to report bugs and send changes (F1)
 ├── .github/
 │   └── FUNDING.yml                   ← the Ko-fi page behind GitHub's "Sponsor" button
@@ -57,6 +57,8 @@ navdeck/                              ← repository root (folder on your PC, pr
 │           └── unsupported.py        ← safe fallback for other operating systems
 ├── tests/
 │   ├── conftest.py                   ← offscreen Qt setting (S0) + shared fixtures: temp data folder, fake platform (C4), `ides` and `launcher` (C9)
+│   ├── test_smoke.py                 ← the same version number in every file that names it
+│   ├── test_models.py                ← default values match data_model.md
 │   ├── test_project_store.py         ← add/remove/undo/pin/label/locate/saved IDE/settings, safe save, broken file
 │   ├── test_sorting.py               ← pinned → others → missing, A→Z
 │   ├── test_search.py                ← contains, case-insensitive, order kept
@@ -68,6 +70,7 @@ navdeck/                              ← repository root (folder on your PC, pr
 │   ├── test_platform_contract.py     ← windows.py and unsupported.py define every contract function
 │   ├── test_panel.py                 ← offscreen: tiles appear, search filters, keys, Esc order, Undo bar
 │   ├── test_tray_panel.py            ← offscreen: panel position and motion, tray menu, single copy, menu spacing
+│   ├── test_native_look.py           ← offscreen: blur, live Windows look changes, tray glyph
 │   ├── test_first_launch.py          ← offscreen: IDE picker → empty state
 │   └── test_settings.py              ← offscreen: settings changes saved, reset keeps projects
 ├── assets/
@@ -79,7 +82,8 @@ navdeck/                              ← repository root (folder on your PC, pr
 ├── packaging/
 │   ├── navdeck.spec                  ← PyInstaller build recipe (one-folder, windowed, icon, version)
 │   ├── version_info.txt              ← Windows file version info for NavDeck.exe
-│   └── navdeck.iss                   ← Inno Setup installer script
+│   ├── navdeck.iss                   ← Inno Setup installer script
+│   └── licenses/                     ← installed with the app: THIRD_PARTY_NOTICES.txt, LGPL-3.0.txt (Qt), Python.txt
 ├── dev-data/                         ← (not in Git) data folder when running from source
 ├── .venv/                            ← (not in Git) virtual environment
 ├── build/, dist/                     ← (not in Git) PyInstaller output

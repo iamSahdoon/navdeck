@@ -22,7 +22,7 @@ VSVersionInfo(
             StringStruct("FileDescription", "NavDeck"),
             StringStruct("FileVersion", "1.0.1"),
             StringStruct("InternalName", "NavDeck"),
-            StringStruct("LegalCopyright", "MIT License"),
+            StringStruct("LegalCopyright", "Copyright (C) 2026 Sabique. GPL-3.0"),
             StringStruct("OriginalFilename", "NavDeck.exe"),
             StringStruct("ProductName", "NavDeck"),
             StringStruct("ProductVersion", "1.0.1"),

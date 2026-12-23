@@ -21,7 +21,7 @@ Before proposing a feature, check *Out of scope (v1)* in `docs/requirements.md`.
    pytest
    ```
 
-5. Open a pull request saying what changed, why, and how you tested it.
+5. Open a pull request saying what changed, why, and how you tested it. Your contribution is shared under NavDeck's licence, GPL-3.0.
 
 Behaviour, look and texts are specified in `docs/` (requirements, design system). If your change alters them, update the document in the same pull request.
 

@@ -1,0 +1,30 @@
+NavDeck
+Copyright (C) 2026 Sabique
+NavDeck is free software under the GNU General Public License, version 3 (..\LICENSE.txt).
+It comes without any warranty. Source code: https://github.com/iamSahdoon/navdeck
+
+NavDeck is built with the software below. Each part keeps its own licence.
+
+Qt 6 and Qt for Python (PySide6, Shiboken6)
+  Copyright (C) The Qt Company Ltd. and other contributors.
+  Used under the GNU Lesser General Public License, version 3 (LGPL-3.0.txt), which builds
+  on the GNU General Public License, version 3 (..\LICENSE.txt). The Qt Virtual Keyboard files
+  are used under the GNU General Public License, version 3.
+  NavDeck uses Qt unchanged. Its libraries are separate files in ..\_internal\PySide6 and
+  ..\_internal\shiboken6, so you may replace them with your own build of the same version.
+  Source code of Qt:             https://download.qt.io/official_releases/qt/
+  Source code of Qt for Python:  https://download.qt.io/official_releases/QtForPython/pyside6/
+  Other software inside Qt:      https://doc.qt.io/qt-6/licenses-used-in-qt.html
+
+Python
+  Copyright (C) Python Software Foundation.
+  Python Software Foundation License (Python.txt, which also covers bzip2, libffi, Zstandard
+  and the Microsoft runtime files that come with Python).
+  Other software inside Python:  https://docs.python.org/3.14/license.html
+
+OpenSSL
+  Copyright (C) The OpenSSL Project Authors.
+  Apache License, version 2.0 (its text is part of Python.txt).
+
+Fluent UI System Icons
+  Copyright (C) Microsoft Corporation. MIT License (..\_internal\assets\icons\LICENSE).

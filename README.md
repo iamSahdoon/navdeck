@@ -8,7 +8,7 @@
     <a href="https://github.com/iamSahdoon/navdeck/releases/latest"><img src="https://img.shields.io/github/v/release/iamSahdoon/navdeck?style=flat-square&color=C74F08" alt="Latest release"></a>
     <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-333?style=flat-square" alt="Platform: Windows 10 and 11">
     <img src="https://img.shields.io/badge/built%20with-Python%20%2B%20Qt-333?style=flat-square" alt="Built with Python and Qt">
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-333?style=flat-square" alt="License: MIT"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-333?style=flat-square" alt="License: GPL-3.0"></a>
     <a href="https://ko-fi.com/saboo22"><img src="https://img.shields.io/badge/Ko--fi-support-C74F08?style=flat-square&logo=kofi&logoColor=white" alt="Support NavDeck on Ko-fi"></a>
   </p>
 
@@ -164,7 +164,7 @@ src/navdeck/          the app
   platform_support/   everything Windows-specific (see below)
 tests/                pytest + pytest-qt (offscreen)
 assets/               icons (Fluent UI System Icons, MIT)
-packaging/            PyInstaller spec, version info, Inno Setup script
+packaging/            PyInstaller spec, version info, Inno Setup script, license texts
 docs/                 requirements, design system, architecture, data model, user manual
 ```
 
@@ -206,4 +206,8 @@ A star on GitHub helps too: it makes NavDeck easier to find.
 
 ## License
 
-[MIT](LICENSE). Icons: [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft, MIT ([license](assets/icons/LICENSE)).
+NavDeck is free software under the [GNU General Public License v3.0](LICENSE). Copyright © 2026 Sabique.
+
+You may use, change and share it. If you share your own version, it must stay open: same license, with its source code. Versions 1.0.0 and 1.0.1 were released under the MIT License.
+
+NavDeck includes [Qt and PySide6](https://doc.qt.io/qt-6/licensing.html) (LGPL-3.0, Qt Virtual Keyboard GPL-3.0), [Python](https://www.python.org/) (PSF License), [OpenSSL](https://www.openssl.org/) (Apache-2.0) and Microsoft's [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT). Their notices and license texts are in [packaging/licenses](packaging/licenses).
