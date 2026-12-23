@@ -41,6 +41,9 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "..\dist\NavDeck\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The licences of NavDeck and of the software it includes (Qt's LGPL asks for them in every copy).
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\NavDeck"; Filename: "{app}\NavDeck.exe"

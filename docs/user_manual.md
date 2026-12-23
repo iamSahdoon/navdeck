@@ -112,3 +112,7 @@ To open the folder, press **Win+R**, type `%LOCALAPPDATA%\NavDeck` and press **E
 ## 11. Uninstall
 
 **Settings → Apps → NavDeck → Uninstall** (Windows 10: *Settings → Apps & features*). This removes the program, its Start menu entry and its start-up entry. Your data folder `%LOCALAPPDATA%\NavDeck` is kept, so a later reinstall finds your projects. Delete that folder yourself if you want everything gone.
+
+## 12. Licence
+
+NavDeck is free, open-source software under the **GNU General Public License v3.0**: you may use, change and share it. If you share a changed version, share its source code under the same licence. NavDeck comes without any warranty. The full text and the licences of the software inside NavDeck (Qt, Python and others) are in the program folder: `LICENSE.txt` and `licenses`. Versions 1.0.0 and 1.0.1 were released under the MIT License.
