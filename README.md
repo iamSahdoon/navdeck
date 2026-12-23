@@ -172,7 +172,7 @@ docs/                 requirements, design system, architecture, data model, use
 
 ## Adding a new platform
 
-NavDeck runs on Windows today, but everything system-specific sits behind one small contract in `src/navdeck/platform_support/base.py`.
+NavDeck runs only on Windows today. Most system-specific code sits behind one small contract in `src/navdeck/platform_support/base.py`, so support for [macOS](https://github.com/iamSahdoon/navdeck/issues/25) or [Linux](https://github.com/iamSahdoon/navdeck/issues/26) starts with one new file.
 
 <details>
 <summary><b>What a macOS or Linux version needs</b></summary>
@@ -188,13 +188,32 @@ The rest of the app only calls these functions:
 | `set_start_with_windows(enabled, exe_path)` | Start at sign-in, or not. |
 | `open_in_file_manager(folder)` | Show a folder in the file manager. |
 
-Create `platform_support/<system>.py` with these functions (copy `unsupported.py`, which keeps the app running with safe defaults), choose it in `platform_support/__init__.py`, and run `tests/test_platform_contract.py`. Only that file may import system-specific modules.
+Create `platform_support/<system>.py` with these functions (copy `unsupported.py`, which has safe defaults for all of them), choose it in `platform_support/__init__.py`, and add it to `tests/test_platform_contract.py`. Only that file may import system-specific modules.
+
+A few other places are still made for Windows:
+
+- **IDEs:** program names such as `code.exe` in `ide_launcher.py`, and the `.exe` filter of *Browse for IDE…* in `panel.py`.
+- **Data folder** of the installed app: `get_data_folder()` in `project_store.py`.
+- **Texts** such as "File Explorer" and "Start with Windows".
+- **Tests:** `tests/test_platform_contract.py` loads `windows.py`, so it only runs on Windows.
+- **Installer:** everything in `packaging/`.
+
+To run NavDeck from source on macOS or Linux, clone it as above, then:
+
+```bash
+python3.14 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+python -m navdeck
+```
 
 </details>
 
 ## Contributing
 
 Bug reports and ideas are welcome in the [issues](https://github.com/iamSahdoon/navdeck/issues). To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+
+**Help wanted: NavDeck for macOS and Linux.** NavDeck runs only on Windows today. If you use a Mac or Linux and know some Python, you can help bring it to your system. Leave a comment in the [macOS](https://github.com/iamSahdoon/navdeck/issues/25) or [Linux](https://github.com/iamSahdoon/navdeck/issues/26) issue first, so two people don't build the same thing. [Adding a new platform](#adding-a-new-platform) shows where to start.
 
 ## Support NavDeck
 
